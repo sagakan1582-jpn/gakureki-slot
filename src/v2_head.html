@@ -777,14 +777,32 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .g-bg.burst{opacity:1;background:#fff;box-shadow:inset 0 0 0 9999px rgba(var(--g,255,255,255),.85);transition:opacity .15s}
 .g-bg.on{opacity:1;transition:opacity .2s,background 1s,box-shadow 1s}
 .g-fly{z-index:0}
+
+.fire{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:0;transition:opacity .6s;overflow:hidden}
+.app[data-hard="1"]:has(#scrTitle.on) .fire{opacity:1}
+.app[data-hard="1"]:has(#scrTitle.on){background:radial-gradient(120% 60% at 50% 110%,#ff4d1a 0%,#b3120f 30%,#3a0508 60%,#120204 100%)!important}
+.fire .fl{position:absolute;left:-20%;right:-20%;bottom:-10%;height:70%;border-radius:50% 50% 0 0;filter:blur(18px);mix-blend-mode:screen;transform-origin:50% 100%}
+.fire .f1{background:radial-gradient(60% 80% at 50% 100%,rgba(255,170,40,.9),rgba(255,60,20,.6) 45%,transparent 75%);animation:flame 1.6s ease-in-out infinite alternate}
+.fire .f2{background:radial-gradient(35% 70% at 30% 100%,rgba(255,220,90,.8),rgba(255,80,20,.4) 50%,transparent 80%);animation:flame 1.1s ease-in-out infinite alternate-reverse}
+.fire .f3{background:radial-gradient(35% 75% at 72% 100%,rgba(255,200,60,.8),rgba(255,40,20,.45) 50%,transparent 80%);animation:flame 1.3s .3s ease-in-out infinite alternate}
+@keyframes flame{0%{transform:scaleY(.85) scaleX(1.02) skewX(-3deg);opacity:.85}100%{transform:scaleY(1.12) scaleX(.97) skewX(3deg);opacity:1}}
+.fire i{position:absolute;bottom:-10px;left:var(--x);width:var(--s);height:var(--s);border-radius:50%;background:#ffd36b;box-shadow:0 0 8px 2px #ff7a1a;animation:ember var(--t) var(--d) linear infinite;opacity:0}
+@keyframes ember{0%{transform:translate(0,0);opacity:0}10%{opacity:1}100%{transform:translate(30px,-95vh);opacity:0}}
+.hard-note{display:none;margin:2px 4px 0;padding:8px 12px;border-radius:10px;background:rgba(40,0,4,.7);border:1px solid #ff3b52;color:#ffd7cf;font-size:12.5px;line-height:1.5;text-align:center}
+.hard-note b{color:#ff6a3d;font-size:14px}
+.app[data-hard="1"] .hard-note{display:block}
+.app[data-hard="1"] #scrTitle .t-logo{background:linear-gradient(180deg,#fff3b0 0%,#ffb020 35%,#ff3b1a 70%,#b3120f 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #4a0000) drop-shadow(0 0 22px rgba(255,80,20,.7))}
+.app[data-hard="1"] #scrTitle .form{border-color:#ff3b52;box-shadow:0 0 0 1px #000,0 0 30px rgba(255,59,82,.35)}
 </style>
 
 <div class="app" id="app">
+  <div class="fire" aria-hidden="true"><div class="fl f1"></div><div class="fl f2"></div><div class="fl f3"></div><i style="--x:8%;--d:0s;--t:3.2s;--s:4px"></i><i style="--x:18%;--d:1.1s;--t:2.6s;--s:3px"></i><i style="--x:27%;--d:0.4s;--t:3.6s;--s:5px"></i><i style="--x:36%;--d:2s;--t:2.9s;--s:3px"></i><i style="--x:45%;--d:0.8s;--t:3.3s;--s:4px"></i><i style="--x:55%;--d:1.6s;--t:2.7s;--s:6px"></i><i style="--x:63%;--d:0.2s;--t:3.8s;--s:3px"></i><i style="--x:72%;--d:1.3s;--t:3.0s;--s:4px"></i><i style="--x:81%;--d:0.6s;--t:2.5s;--s:5px"></i><i style="--x:90%;--d:1.9s;--t:3.4s;--s:3px"></i><i style="--x:14%;--d:2.4s;--t:3.1s;--s:4px"></i><i style="--x:50%;--d:2.8s;--t:2.8s;--s:3px"></i><i style="--x:86%;--d:3s;--t:3.5s;--s:4px"></i><i style="--x:32%;--d:3.3s;--t:2.7s;--s:5px"></i></div>
   <!-- タイトル -->
   <section class="scr on" id="scrTitle" aria-label="タイトル">
     <div class="t-hero">
       <div class="t-kicker">地元で中学・高校を勝ち抜いて、全国の大学へ</div>
       <h1 class="t-logo">学歴<br>スロット</h1>
+      <p class="hard-note" id="hardNote">🔥 <b>ハードモード</b><br>素質（設定）の割合が現実と同じ。設定4以上は約6人に1人で、ノーマル（約3人に1人）の半分ほど。難関校・難関大は本当に狭き門です。</p>
     </div>
     <form class="form" id="ttForm" autocomplete="off">
       <div style="display:flex;flex-direction:column;gap:6px">

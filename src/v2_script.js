@@ -430,7 +430,7 @@ function paintPrefFacts() {
 }
 function paintTitle() {
   const lives = store.get("lives", 0), best = store.get("best", null);
-  $("ttLife").textContent = `${lives + 1}回目の人生`; const hb = $("hardBtn"); hb.setAttribute("aria-pressed", String(!!form.hard)); hb.querySelector("b").textContent = form.hard ? "ON" : "OFF";
+  $("ttLife").textContent = `${lives + 1}回目の人生`; $("app").dataset.hard = form.hard ? "1" : ""; const hb = $("hardBtn"); hb.setAttribute("aria-pressed", String(!!form.hard)); hb.querySelector("b").textContent = form.hard ? "ON" : "OFF";
   $("ttBest").textContent = best ? `これまでの最高：${best.n}（同い年の約${fmt(best.one)}人に1人）` : "";
   document.querySelectorAll("#ttSex button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === form.sex)));
   $("ttPref").value = form.pref; paintPrefFacts();
