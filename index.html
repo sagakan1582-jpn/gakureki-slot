@@ -2060,6 +2060,8 @@ function stageCard({ endText, kick, school, sub, stampText, lines, ok }) {
   setTimeout(() => { const st = $("stStamp"); st.classList.add("on"); if (ok) { Sound.stamp(); const p = centerOf(st); party("gold", p); } else Sound.fail(); }, 250);
   return new Promise(res => { $("stageBtn").onclick = () => { Sound.pick(); res(); }; });
 }
+// 中受の偏差値: 平均・標準偏差でなく「受験する層の中での順位」を正規分布の偏差値に直す(上が伸びすぎない)
+function poolH(r) { const pool = Math.min(0.6, r * 2), q = topFrac(SIM.baseY[0], base(L)); const h = 50 - 11.6 * normInv(Math.min(.9999, Math.max(1e-5, q / pool))); return h > 70 ? 70 + (h - 70) * .8 : h; }   // 東京: 偏差値70≒上位2.5%、78≒0.5%
 function cohortZ(stIdx) { const S = SIM, st = S.bst[stIdx]; return 50 + 10 * (base(L) - st.mean) / st.sd; }
 
 async function juniorStage() {
@@ -2068,7 +2070,7 @@ async function juniorStage() {
   const cands = local.concat(nat);
   const z = cohortZ(0);
   // 成績がかなり低いときは中学受験の選択肢を出さない(同学年偏差値45未満、または届く学校がない)
-  const stP = topStats(SIM.baseY[0], Math.min(0.6, r * 1.6)), myHP = 50 + 10 * (base(L) - stP.mean) / stP.sd, minH = Math.min(...cands.map(s => s.h));
+  const myHP = poolH(r), minH = Math.min(...cands.map(s => s.h));
   const canTry = cands.length && z >= 45 && myHP >= minH - 4;
   if (!canTry) { await sadSplash("中学受験は見送り", `同学年での偏差値 ${z.toFixed(1)}　地元の公立中学校へ`); }
   const take = !canTry ? false : await fork("中学受験、する？", `${esc(L.pref)}では中1の <b>${P.jhRate.toFixed(1)}%</b> が国立・私立・中等教育学校に通っています。いまの同学年での偏差値は <b>${z.toFixed(1)}</b>。`, [
@@ -2078,7 +2080,7 @@ async function juniorStage() {
   if (take && cands.length) {
     // 中学受験の偏差値は受験する層(上位 中受率×1.6)の中での位置
     const S = SIM, st = topStats(S.baseY[0], Math.min(0.6, r * 1.6));
-    const myH = 50 + 10 * (base(L) - st.mean) / st.sd;
+    const myH = poolH(r);
     const sorted = cands.slice().sort((a, b) => b.h - a.h);
     const { got } = await schoolExam({ title: "中学受験", myH, cands, sortedAll: sorted });
     L.jhH = myH;
@@ -2315,9 +2317,10 @@ const ZK_OVR = { "早稲田大学": "A", "慶應義塾大学": "A", "東京外�
 const uRank = u => ZK_OVR[u.n] || zkRank("u", uH(u));   // 理系単科大は理系偏差値(+5)でランク付け
 const uH = u => RI_ONLY.has(u.n) ? (u.r ?? u.b) + 5 : BUN_ONLY.has(u.n) || u.r == null ? u.b : Math.max(u.b ?? 0, u.r + 5);   // 図鑑: 文系と理系(+5)の高いほう
 let zkTab = "u", zkLast = null;
-const zkKey = () => ((L && $("scrResult").classList.contains("on") ? L.hard : form.hard) ? "zkh" : "zk");
+const zkOf = m => m === "hard" ? "zkh" : m === "easy" ? "zke" : "zk";   // 図鑑はモードごとに別
+const zkKey = () => zkOf(L && $("scrResult").classList.contains("on") ? L.mode : form.mode);
 function zkAdd(dest) {
-  const key = L.hard ? "zkh" : "zk", z = store.get(key, { u: {}, h: {}, j: {} }); const add = (k, key) => { z[k][key] = (z[k][key] || 0) + 1; };
+  const key = zkOf(L.mode), z = store.get(key, { u: {}, h: {}, j: {} }); const add = (k, key) => { z[k][key] = (z[k][key] || 0) + 1; };
   if (dest.univ) add("u", dest.n); if (L.hs) add("h", L.hs.pref + "|" + L.hs.n); if (L.jh) add("j", L.jh.pref + "|" + L.jh.n);
   store.set(key, z); zkLast = { u: dest.univ ? dest.n : null, h: L.hs && L.hs.pref + "|" + L.hs.n, j: L.jh && L.jh.pref + "|" + L.jh.n }; zkCount();
 }
@@ -2341,7 +2344,7 @@ function zkPaint() {
   }).join("");
   $("zkBody").scrollTop = 0;
 }
-async function zkOpen() { $("zkPanel").querySelector("h2").textContent = form.hard ? "🔥 ハード図鑑" : "図鑑"; await schoolsReady; const sel = $("zkPref"); if (!sel.options.length) sel.innerHTML = PREFS.map(p => `<option>${p}</option>`).join(""); sel.value = (L && L.pref) || form.pref; zkTab = "u"; zkPaint(); $("zkOv").classList.add("on"); }
+async function zkOpen() { $("zkPanel").querySelector("h2").textContent = form.mode === "hard" ? "🔥 ハード図鑑" : form.mode === "easy" ? "🌱 イージー図鑑" : "ノーマル図鑑"; await schoolsReady; const sel = $("zkPref"); if (!sel.options.length) sel.innerHTML = PREFS.map(p => `<option>${p}</option>`).join(""); sel.value = (L && L.pref) || form.pref; zkTab = "u"; zkPaint(); $("zkOv").classList.add("on"); }
 $("zkBtn").addEventListener("click", zkOpen);
 document.querySelectorAll("[data-mode-btn]").forEach(b => b.addEventListener("click", () => { form.mode = b.dataset.modeBtn; store.set("mode", form.mode); paintTitle(); toast(form.mode === "hard" ? "ハード：合格できる割合が現実と同じ" : form.mode === "easy" ? "イージー：理三に合格できる確率 約0.1%" : "ノーマル"); }));
 $("zkClose").addEventListener("click", () => $("zkOv").classList.remove("on"));
