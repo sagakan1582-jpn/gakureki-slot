@@ -721,7 +721,7 @@ function fork(h, say, opts, quote, chip) {
   return new Promise(res => {
     $("forkH").innerHTML = h; $("forkQ").textContent = quote ? `「${quote}」` : ""; $("forkSay").innerHTML = say;
     $("forkChip").textContent = chip || ""; $("forkWho").textContent = quote ? "🧑‍🏫" : "🤔";
-    let sel = Math.max(0, opts.findIndex(o => o.hot));
+    let sel = opts.findIndex(o => o.def); if (sel < 0) sel = Math.max(0, opts.findIndex(o => o.hot));
     const fc = $("forkChoices"); fc.style.cssText = `--n:${Math.min(3, opts.length)}`;
     fc.innerHTML = opts.map((o, i) => `<button class="choice${o.hot ? " hot" : ""}" type="button" data-i="${i}" aria-pressed="${i === sel}">${o.tag ? `<em class="ctag">${esc(o.tag)}</em>` : ""}<em class="c-sel">選択中</em><i class="c-ic" aria-hidden="true">${o.ic || FK_IC(o.t)}</i><div class="c-body"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></div></button>`).join("");
     const old = $("forkGo"), go = old.cloneNode(false); old.replaceWith(go);
@@ -951,7 +951,7 @@ async function highStage() {
   const local = SCH.hs[L.pref];
   const hasNat = local.some(s => s.t === 0);
   const opts = [{ v: 1, t: `${PUB_WORD(L.pref)}・公立が第一志望`, d: "公立高校の中で、届くいちばん上を狙う。届かなければ私立へ。" },
-    { v: 2, t: "私立が第一志望", d: "私立高校の中で、届くいちばん上を狙う。県外の超難関私立も受けられる。" }];
+    { v: 2, def: true, t: "私立が第一志望", d: "私立高校の中で、届くいちばん上を狙う。県外の超難関私立も受けられる。" }];
   if (hasNat) opts.push({ v: 0, t: "国立大附属が第一志望", d: "国立の附属高校を受ける。届かなければ公立へ。" });
   const want = await fork("高校受験、第一志望は？", `${esc(L.pref)}の高校 ${local.length}校。いまの同学年での偏差値は <b>${z.toFixed(1)}</b>。`, opts);
   const nat = SCH.natHs.filter(s => s.pref !== L.pref && s.t !== 1);
@@ -1124,10 +1124,11 @@ function finish(dest, di, q, z) {
   const H = dest.univ ? dest.h + (L.track === "ri" ? 5 : 0) : 0, rk = H >= 67 ? "rainbow" : H >= 62 ? "gold" : H >= 57 ? "red" : H >= 52 ? "green" : H >= 46 ? "blue" : "gray";
   $("scrResult").dataset.rk = rk; $("app").dataset.tint = "";
   const rar = rk === "rainbow" ? 2 : rk === "gold" ? 1 : 0;
-  $("card").classList.remove("in"); void $("card").offsetWidth; $("card").classList.add("in"); Sound.cardIn(rar);
-  setTimeout(() => { $("stamp").classList.add("on"); const p = centerOf($("stamp")); if (rar) party(rar === 2 ? "rainbow" : "gold", p); else { Sound.stamp(); FX.burst(p.x, p.y, { n: 30, colors: REDS, speed: 300 }); } }, 800);
+  [...$("card").children].forEach((el, i) => el.style.setProperty("--i", i)); $("cardAfter").style.setProperty("--i", $("card").children.length); $("card").classList.remove("in"); void $("card").offsetWidth; $("card").classList.add("in"); Sound.cardIn(rar);
+  setTimeout(() => { $("stamp").classList.add("on"); const p = centerOf($("stamp")); if (rar) party(rar === 2 ? "rainbow" : "gold", p); else { Sound.stamp(); FX.burst(p.x, p.y, { n: 30, colors: REDS, speed: 300 }); } }, 2150);
+  for (let i = 1; i < $("card").children.length; i++) setTimeout(() => Sound.step(i), 450 + i * 160);
   const pips = [...$("card").querySelectorAll("#pips i")], n = L.talent + 1;
-  pips.forEach((el, i) => setTimeout(() => { if (i < n) { el.classList.add("lit"); Sound.pip(i, i === n - 1, n >= 5); if (i === n - 1) { const p = centerOf(el); FX.burst(p.x, p.y, { n: n >= 5 ? 50 : 20, colors: n >= 6 ? RAINBOW : GOLDS, speed: 300 }); $("pipN").classList.add("on"); } } }, 2300 + i * 260));
+  pips.forEach((el, i) => setTimeout(() => { if (i < n) { el.classList.add("lit"); Sound.pip(i, i === n - 1, n >= 5); if (i === n - 1) { const p = centerOf(el); FX.burst(p.x, p.y, { n: n >= 5 ? 50 : 20, colors: n >= 6 ? RAINBOW : GOLDS, speed: 300 }); $("pipN").classList.add("on"); } } }, 2700 + i * 260));
 }
 
 /* ---- 図鑑 ---- */
