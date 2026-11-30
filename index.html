@@ -1459,14 +1459,18 @@ function schoolLine() {
 }
 
 const wait = ms => sleep(U.fast ? Math.min(ms, 30) : ms);
+// カットイン類はタップで飛ばせる(出た直後の誤タップだけ無視)
+const skipWait = ms => new Promise(r => { if (U.fast) return setTimeout(r, Math.min(ms, 30)); const t0 = performance.now(); let done = false;
+  const fin = () => { if (done) return; done = true; clearTimeout(id); removeEventListener("pointerdown", on, true); r(); };
+  const on = () => { if (performance.now() - t0 > 180) fin(); }; const id = setTimeout(fin, ms); addEventListener("pointerdown", on, true); });
 /* ---- 演出: カットイン・フリーズ・揺れ ---- */
 const fxLayer = document.createElement("div"); fxLayer.className = "cutin"; fxLayer.innerHTML = '<div class="ci-band"><b class="ci-main"></b><span class="ci-sub"></span></div><div class="ci-tap">画面タップで次へ</div>'; document.body.appendChild(fxLayer);
 const blackout = document.createElement("div"); blackout.className = "blackout"; document.body.appendChild(blackout);
 async function cutin(main, sub = "", kind = "gold", ms = 1100, hold = false) {
   fxLayer.querySelector(".ci-main").textContent = main; fxLayer.querySelector(".ci-main").style.fontSize = `min(58px, ${(86 / Math.max(4, [...main].length)).toFixed(1)}vw)`; fxLayer.querySelector(".ci-sub").textContent = sub;
   fxLayer.dataset.kind = kind; fxLayer.querySelector(".ci-band").style.animationDuration = (U.fast ? 300 : ms) + "ms"; fxLayer.classList.remove("go"); void fxLayer.offsetWidth; fxLayer.classList.add("go");
-  if (!hold || U.fast) { await wait(ms); fxLayer.classList.remove("go"); return; }
-  fxLayer.classList.add("hold"); await sleep(1000); fxLayer.classList.add("tapok");
+  if (!hold || U.fast) { await skipWait(ms); fxLayer.classList.remove("go"); return; }
+  fxLayer.classList.add("hold"); await sleep(250); fxLayer.classList.add("tapok");
   await new Promise(r => fxLayer.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); r(); }, { once: true }));
   Sound.press(); fxLayer.classList.add("out"); await sleep(280); fxLayer.classList.remove("go", "hold", "tapok", "out");
 }
@@ -1478,7 +1482,7 @@ const ovWord = mk("ovWord", "<b></b><small></small>"), ovEdge = mk("ovEdge"), ov
 async function word(t, kind = "gold", ms = 1000, sub = "") {
   ovWord.querySelector("b").textContent = t; ovWord.querySelector("small").textContent = sub; ovWord.dataset.kind = kind;
   ovWord.classList.remove("on"); void ovWord.offsetWidth; ovWord.classList.add("on"); Sound.word();
-  await wait(ms); ovWord.classList.remove("on");
+  await skipWait(ms); ovWord.classList.remove("on");
 }
 function edge(l) { ovEdge.dataset.l = l || ""; }
 function glow(kind, ms = 1200) { ovGlow.dataset.kind = kind; ovGlow.classList.remove("on"); void ovGlow.offsetWidth; ovGlow.classList.add("on"); setTimeout(() => ovGlow.classList.remove("on"), ms); }
@@ -1493,7 +1497,7 @@ async function crtOff(hold) { ovCrt.classList.remove("on"); void ovCrt.offsetWid
 async function charCut(line, kind = "gold", ms = 1000) {
   ovChar.querySelector(".ch-line").textContent = line; ovChar.dataset.kind = kind;
   ovChar.classList.remove("on"); void ovChar.offsetWidth; ovChar.classList.add("on"); Sound.cutIn();
-  await wait(ms); ovChar.classList.remove("on");
+  await skipWait(ms); ovChar.classList.remove("on");
 }
 // 点数を数え上げる
 async function countUp(el, from, to, ms = 520) {
@@ -1766,8 +1770,8 @@ async function flyUp(kind, target, fi) {
   await frames(1500, o => { const t = sstep(o); pl.style.transform = T(lerp(0, A2, t), lerp(1, s2, t), lerp(64, 0, t), 0, 0, lerp(yTop, 0, t)); });
   if (fi === 6) {
     // 俯瞰を映したままゆっくり暗転 → 闇で溜め → 虹爆発で復帰
-    Sound.cut(); blackout.style.transition = "opacity 1.4s cubic-bezier(.4,0,.6,1)"; blackout.classList.add("on");
-    await sleep(1400); await sleep(700);
+    Sound.cut(); blackout.style.transition = "opacity .7s cubic-bezier(.4,0,.6,1)"; blackout.classList.add("on");
+    await sleep(700); await sleep(300);
     blackout.style.transition = "opacity .12s"; blackout.classList.remove("on"); Sound.boom(6); party("rainbow"); await wait(450); blackout.style.transition = "";
   }
   const tg = pl.querySelector(".tgt");
