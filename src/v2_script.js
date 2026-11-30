@@ -1116,8 +1116,8 @@ function finish(dest, di, q, z) {
 const ZK_TH = { u: [67, 62, 57, 52, 47, 42], h: [70, 65, 60, 55, 50, 45], j: [65, 60, 55, 50, 45, 40] };
 const zkRank = (k, h) => { const t = ZK_TH[k]; const i = t.findIndex(x => h >= x); return "SABCDE"[i] || "F"; };
 const ZK_OVR = { "早稲田大学": "A", "慶應義塾大学": "A", "東京外国語大学": "A", "明治大学": "B", "青山学院大学": "B", "立教大学": "B", "中央大学": "B", "法政大学": "B", "関西大学": "B", "関西学院大学": "B", "同志社大学": "B", "立命館大学": "B", "東京理科大学": "B", "東京科学大学": "S" };   // 世間の格付けに合わせて図鑑のランクだけ調整
-const uRank = u => ZK_OVR[u.n] || zkRank("u", uH(u));
-const uH = u => u.bo || !u.ro ? (u.b ?? u.r) : (u.r ?? u.b) + 5;
+const uRank = u => ZK_OVR[u.n] || zkRank("u", RI_ONLY.has(u.n) ? (u.r ?? u.b) : uH(u));   // ランクは文系基準。理系専門大の表示は理系偏差値(+5)
+const uH = u => RI_ONLY.has(u.n) ? (u.r ?? u.b) + 5 : (u.b ?? u.r);
 let zkTab = "u", zkLast = null;
 const zkKey = () => ((L && $("scrResult").classList.contains("on") ? L.hard : form.hard) ? "zkh" : "zk");
 function zkAdd(dest) {
