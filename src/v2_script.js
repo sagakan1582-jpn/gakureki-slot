@@ -674,9 +674,9 @@ async function decel(c, ms) {
   const st = c.querySelector(".strip"); if (!st || U.fast) { await wait(ms); return; }
   const rowH = c.clientHeight, loop = rowH * 8, cs = getComputedStyle(st).transform, m = cs && cs !== "none" ? new DOMMatrix(cs) : null;
   let y = m ? -m.m42 : 0; st.style.animation = "none";
-  const v0 = loop / .35, v1 = rowH / .45, t0 = performance.now(); let last = t0, lastRow = Math.floor(y / rowH);
+  const v0 = loop / .55, v1 = rowH / .45, t0 = performance.now(); let last = t0, lastRow = Math.floor(y / rowH);
   await new Promise(res => { const step = now => {
-    const k = Math.min(1, (now - t0) / ms), v = v0 * Math.pow(v1 / v0, 1 - Math.pow(1 - k, 2)); y = (y + v * (now - last) / 1000) % loop; last = now;
+    const k = Math.min(1, (now - t0) / ms), v = v0 * Math.pow(v1 / v0, 1 - Math.pow(1 - k, 2)); y = ((y - v * (now - last) / 1000) % loop + loop) % loop; last = now;
     st.style.transform = `translateY(${-y}px)`; const r = Math.floor(y / rowH); if (r !== lastRow) { lastRow = r; Sound.tick(); }
     if (k < 1 && !U.fast) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
 }

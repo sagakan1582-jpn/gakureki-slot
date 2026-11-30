@@ -527,7 +527,7 @@ body{margin:0}.app{box-sizing:border-box}
 .cell.spin .strip i{font-style:normal;height:var(--rowh,100%);display:grid;place-items:center;flex:none}
 .cell.spin.slow .strip{animation-duration:.8s}
 .cell.spin::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.65),transparent 30%,transparent 70%,rgba(0,0,0,.65))}
-@keyframes reelSpin{from{transform:translateY(0)}to{transform:translateY(-50%)}}
+@keyframes reelSpin{from{transform:translateY(-50%)}to{transform:translateY(0)}}
 .strip i[data-r="0"]{color:#5a6687}.strip i[data-r="1"]{color:#e6ecfb}.strip i[data-r="2"]{color:#39aaff;text-shadow:0 0 8px #39aaff}
 .strip i[data-r="3"]{color:#2fdc80;text-shadow:0 0 8px #2fdc80}.strip i[data-r="4"]{color:#ff3b52;text-shadow:0 0 8px #ff3b52}
 .strip i[data-r="5"]{color:#ffc93c;text-shadow:0 0 10px #ffa20d}
@@ -816,7 +816,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .reels[data-n="8"] .val{font-size:clamp(14px,4vw,17px)!important}
 .reels[data-n="8"] .win{height:clamp(62px,17vw,78px)!important}
 .reels[data-n="8"] .cell{font-size:clamp(26px,7.6vw,34px)!important}
-.cell.spin .strip{animation-duration:.3s}
+.cell.spin .strip{animation-duration:.55s}
 .cell.spin .strip i{filter:blur(1.4px);opacity:.85}
 .cell.spin.slow .strip i{filter:blur(.5px);opacity:.95}
 .cell.spin .strip i[data-r="6"]{filter:none!important}
@@ -1635,9 +1635,9 @@ async function decel(c, ms) {
   const st = c.querySelector(".strip"); if (!st || U.fast) { await wait(ms); return; }
   const rowH = c.clientHeight, loop = rowH * 8, cs = getComputedStyle(st).transform, m = cs && cs !== "none" ? new DOMMatrix(cs) : null;
   let y = m ? -m.m42 : 0; st.style.animation = "none";
-  const v0 = loop / .35, v1 = rowH / .45, t0 = performance.now(); let last = t0, lastRow = Math.floor(y / rowH);
+  const v0 = loop / .55, v1 = rowH / .45, t0 = performance.now(); let last = t0, lastRow = Math.floor(y / rowH);
   await new Promise(res => { const step = now => {
-    const k = Math.min(1, (now - t0) / ms), v = v0 * Math.pow(v1 / v0, 1 - Math.pow(1 - k, 2)); y = (y + v * (now - last) / 1000) % loop; last = now;
+    const k = Math.min(1, (now - t0) / ms), v = v0 * Math.pow(v1 / v0, 1 - Math.pow(1 - k, 2)); y = ((y - v * (now - last) / 1000) % loop + loop) % loop; last = now;
     st.style.transform = `translateY(${-y}px)`; const r = Math.floor(y / rowH); if (r !== lastRow) { lastRow = r; Sound.tick(); }
     if (k < 1 && !U.fast) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
 }
