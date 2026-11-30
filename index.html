@@ -1969,7 +1969,6 @@ async function flyUp(kind, target, fi) {
   clearInterval(tick); if (gSkip) return end();
   // 2) 真上へ上昇して表全体を見下ろす
   const s2 = Math.min(1, (Hc - 30) / H), A2 = Hc / 2 - y0 - s2 * H / 2;
-  Sound.yokoku(4);
   await frames(1500, o => { const t = sstep(o); pl.style.transform = T(lerp(0, A2, t), lerp(1, s2, t), lerp(64, 0, t), 0, 0, lerp(yTop, 0, t)); });
   if (gSkip) return end();
   if (fi === 6) {
