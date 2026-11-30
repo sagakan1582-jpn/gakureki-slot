@@ -916,6 +916,52 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 @keyframes rcItem{from{opacity:0;transform:translateY(-22px);clip-path:inset(0 0 100% 0)}to{opacity:1;transform:none;clip-path:inset(0 0 0 0)}}
 #card.rc.in ~ .rc-after{animation:rcItem .45s ease both;animation-delay:calc(.45s + var(--i,0) * .16s)}
 @media (prefers-reduced-motion: reduce){#card.rc.in,#card.rc.in>*{animation:none!important}}
+
+/* 受験当日 */
+.ovDay{position:fixed;inset:0;z-index:70;display:none;place-items:center;background:radial-gradient(120% 80% at 50% 30%,#1b2a48,#03060d 70%);color:#fff;text-align:center;cursor:pointer}
+.ovDay.on{display:grid;animation:fadein .35s ease}
+.ovDay.out{animation:dyOut .35s ease forwards}
+@keyframes dyOut{to{opacity:0;transform:scale(1.04)}}
+.dy-in{display:flex;flex-direction:column;align-items:center;gap:14px;padding:24px}
+.dy-k{font-size:13px;font-weight:900;letter-spacing:.4em;color:#ffe9a8;border:1px solid #b9954a;border-radius:4px;padding:4px 12px}
+.dy-d{font-family:var(--f-num);font-size:clamp(20px,6vw,26px);color:#aab6cf;letter-spacing:.08em}
+.dy-t{font-family:var(--f-stamp);font-weight:900;font-size:clamp(38px,12vw,54px);line-height:1.1;background:linear-gradient(180deg,#fff,#cfe0ff 55%,#7fa2d6);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(0,0,0,.6));animation:dyIn .7s cubic-bezier(.2,1.2,.3,1) both .15s}
+@keyframes dyIn{from{opacity:0;transform:translateY(-24px) scale(1.1);letter-spacing:.3em}to{opacity:1;transform:none}}
+.dy-l{margin:10px 0 0;display:flex;flex-direction:column;gap:10px;font-family:var(--f-lux,var(--f-stamp));font-size:clamp(15px,4.4vw,18px);color:#dfe6f5}
+.dy-l span{opacity:0;animation:fadein .6s ease forwards;animation-delay:calc(.8s + var(--i) * .9s)}
+.dy-tap{position:absolute;bottom:max(28px,env(safe-area-inset-bottom));left:0;right:0;font-size:12px;color:#7f8db0;letter-spacing:.2em;animation:dyBlink 1.1s ease-in-out infinite alternate}
+@keyframes dyBlink{from{opacity:.35}to{opacity:1}}
+/* 合格発表スキップ */
+.g-skip{position:fixed;right:14px;bottom:max(18px,env(safe-area-inset-bottom));z-index:65;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.45);color:#fff;font-weight:900;font-size:15px;letter-spacing:.1em;border-radius:999px;padding:12px 20px;backdrop-filter:blur(4px)}
+.g-skip[hidden]{display:none}
+/* 結果カード: 文字を大きく */
+.rc .rc-dest{font-size:clamp(34px,10.6vw,46px)!important;line-height:1.12}
+.rc .rc-dest small{font-size:15px!important;margin-top:5px}
+.rc .rc-who{font-size:17px}
+.rc .rc-who em{font-size:13px}
+.rc .rc-life{font-size:13px}
+.rc .rc-logo{font-size:14px}
+.rc .rc-nums span{font-size:13px}
+.rc .rc-tbl span{font-size:15px}
+.rc .rc-tbl b{font-size:23px}
+.rc .rc-tbl i{font-size:20px}
+.rc .rc-tbl>div{grid-template-columns:1fr 28px 38px;padding:4px 2px}
+.rc .rc-ax{font-size:12px}
+.rc .rc-row{grid-template-columns:50px 1fr auto}
+.rc .rc-row em{font-size:13.5px}
+.rc .rc-row b{font-size:15.5px}
+.rc .rc-row span{font-size:13.5px}
+.rc .rc-sum span{font-size:13.5px}
+.rc .rc-sum b{font-size:28px}
+.rc .rc-k{font-size:14px!important}
+.rc .rc-type{font-size:14px}
+.rc .rc-foot .pips i{width:22px;height:22px;font-size:11px}
+.rc-after{font-size:15.5px}
+#scrResult .btn-sub{font-size:15px}
+
+/* レーダー: 中心から広がる */
+#card.rc.in .rc-poly{transform-box:view-box;transform-origin:90px 88px;animation:rdGrow 1s cubic-bezier(.2,1.25,.35,1) both;animation-delay:1.35s}
+@keyframes rdGrow{from{transform:scale(0);opacity:0}30%{opacity:1}to{transform:scale(1);opacity:1}}
 </style>
 
 <div class="app" id="app">
@@ -959,6 +1005,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
   <section class="scr" id="scrGacha" aria-label="合格発表">
     <div class="g-bg" id="gBg"></div>
     <div class="g-fly" id="gFly"><div class="g-plane" id="gPlane"></div></div>
+    <button class="g-skip" id="gSkip" type="button" hidden>スキップ ≫</button>
     <div class="g-h" id="gH">合格発表</div>
     <div class="g-stage">
       <div class="g-halo" id="gHalo"></div>
@@ -1844,6 +1891,7 @@ const G_ORDER = "FEDCBAS";
 function gTap() { if (U.fast) return wait(60); return new Promise(r => $("scrGacha").addEventListener("pointerdown", e => { e.preventDefault(); r(); }, { once: true })); }
 let G_ROWS = null;
 const G_RGB = { F: "255,255,255", E: "220,230,255", D: "62,199,255", C: "69,224,122", B: "255,59,82", A: "255,201,60", S: "255,125,233" };
+let gSkip = false;
 async function flyUp(kind, target, fi) {
   const rows = G_ROWS; G_ROWS = null; const fly = $("gFly"), pl = $("gPlane"), sc = $("scrGacha");
   if (!rows || rows.length < 3 || U.fast) return;
@@ -1855,27 +1903,30 @@ async function flyUp(kind, target, fi) {
   const T = (a, s2, rx, rz, tx, b) => `translateY(${a}px) scale(${s2}) rotateX(${rx}deg) rotateZ(${rz}deg) translateX(${tx}px) translateY(${b}px)`;
   const lerp = (a, b, t) => a + (b - a) * t, sstep = t => t * t * t * (t * (t * 6 - 15) + 10);   // smootherstep(速度も連続)
   const ez = o => o < .5 ? 4 * o * o * o : 1 - Math.pow(-2 * o + 2, 3) / 2, sw = L.rng() < .5 ? 1 : -1;
-  const frames = (dur, fn) => new Promise(res => { const t0 = performance.now(); const f = now => { const o = Math.min(1, (now - t0) / dur); fn(o); o < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+  const frames = (dur, fn) => new Promise(res => { if (gSkip) return res(); const t0 = performance.now(); const f = now => { if (gSkip) return res(); const o = Math.min(1, (now - t0) / dur); fn(o); o < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+  const end = () => { clearInterval(tick); Sound.spinStop(); blackout.classList.remove("on"); blackout.style.transition = ""; fly.classList.remove("on"); sc.classList.remove("flying"); pl.style.transform = ""; };
   // 1) 駆け上がり: 揺れは始めと終わりで0になる包絡線つきの正弦波で、全部なめらかに
-  const d1 = 3200 + Math.min(1400, pick.length * 25);
-  Sound.drum(d1 / 1000 * .8); let k = 0; const tick = setInterval(() => Sound.step(k++ % 8), 140);
+  let tick = 0; const d1 = 3200 + Math.min(1400, pick.length * 25);
+  Sound.drum(d1 / 1000 * .8); let k = 0; tick = setInterval(() => Sound.step(k++ % 8), 140);
   await frames(d1, o => { const env = Math.sin(Math.PI * o), y = lerp(from, yTop, ez(o));
     pl.style.transform = T(0, 1 + .07 * env, 64 + 9 * Math.sin(2 * Math.PI * 1.2 * o) * env, 13 * Math.sin(2 * Math.PI * 1.1 * o + .6) * env * sw, 42 * Math.sin(2 * Math.PI * .9 * o + 1.2) * env * sw, y); });
-  clearInterval(tick);
+  clearInterval(tick); if (gSkip) return end();
   // 2) 真上へ上昇して表全体を見下ろす
   const s2 = Math.min(1, (Hc - 30) / H), A2 = Hc / 2 - y0 - s2 * H / 2;
   Sound.yokoku(4);
   await frames(1500, o => { const t = sstep(o); pl.style.transform = T(lerp(0, A2, t), lerp(1, s2, t), lerp(64, 0, t), 0, 0, lerp(yTop, 0, t)); });
+  if (gSkip) return end();
   if (fi === 6) {
     // 俯瞰を映したままゆっくり暗転 → 闇で溜め → 虹爆発で復帰
     Sound.cut(); blackout.style.transition = "opacity .7s cubic-bezier(.4,0,.6,1)"; blackout.classList.add("on");
     await sleep(700); await sleep(300);
     blackout.style.transition = "opacity .12s"; blackout.classList.remove("on"); Sound.boom(6); party("rainbow"); await wait(450); blackout.style.transition = "";
   }
+  if (gSkip) return end();
   const tg = pl.querySelector(".tgt");
   if (tg) {
     // 3) 画面が光り、合格した欄が光る
-    tg.classList.add("hit"); flash(`rgba(${G_RGB[G_ORDER[Math.min(fi, 5)]]},.55)`); for (let b = 0; b < 3; b++) { Sound.heart(); await wait(330 - b * 50); }
+    tg.classList.add("hit"); flash(`rgba(${G_RGB[G_ORDER[Math.min(fi, 5)]]},.55)`); for (let b = 0; b < 3 && !gSkip; b++) { Sound.heart(); await wait(330 - b * 50); }
     // 4) 加速しながら欄へ突っ込み、奥まで抜ける
     const oy = tg.offsetTop + tg.offsetHeight / 2, P0 = y0 + A2 + s2 * oy, SE = 90;
     fi >= 4 ? Sound.kyuinL(.07, 1.2) : Sound.kyui();
@@ -1890,14 +1941,30 @@ async function gacha({ title, rank, name, sub, fail }) {
   const fi = fail ? 0 : G_ORDER.indexOf(rank);
   card.className = "g-card"; card.innerHTML = "";
   $("gH").textContent = title; show("scrGacha");
+  gSkip = false; const skB = $("gSkip"); skB.hidden = false; skB.onpointerdown = e => { e.preventDefault(); e.stopPropagation(); gSkip = true; skB.hidden = true; Sound.press(); };
   await flyUp(title.startsWith("大学") ? "u" : title.startsWith("中学") ? "j" : "h", fail ? null : name, fi);
+  skB.hidden = true;
   card.dataset.r = fail ? "F" : rank; card.classList.toggle("fail", !!fail);
   card.innerHTML = `<div class="g-rk">${fail ? "×" : rank}</div><div class="g-st">${fail ? "不合格" : "合格"}</div><b>${esc(name)}</b><small>${sub}</small>`;
   card.classList.add("on");
   if (fail) Sound.fail(); else { Sound.stamp(); const p = centerOf(card); if (fi >= 5) party(fi === 6 ? "rainbow" : "gold", p); else FX.burst(p.x, p.y, { n: 30 + fi * 12, colors: fi >= 4 ? REDS : GOLDS, speed: 360 }); if (fi >= 4) Sound.kyuin(fi === 6 ? 6 : 3); }
   await wait(900); msg("タップで次へ"); await gTap(); Sound.pick(); msg("");
 }
+// 受験当日: 1枚はさむ(タップで飛ばせる)
+const ovDay = mk("ovDay", '<div class="dy-in"><span class="dy-k">受験当日</span><b class="dy-d"></b><div class="dy-t"></div><p class="dy-l"></p><span class="dy-tap">タップでスキップ</span></div>');
+async function examDay(kind) {
+  if (U.fast) return;
+  const D = { 中学受験: ["2月1日 午前7時", "中学受験 当日", ["校門の前に、塾の先生たちが並んでいる", "「いつもどおりでいい」と肩をたたかれた", "鉛筆は6本。消しゴムは2個。"]],
+    高校受験: ["2月 某日 午前8時", "高校受験 当日", ["受験票を何度も確かめる", "同じ制服の顔が、ちらほら見える", "時計の針の音だけが聞こえる"]],
+    共通テスト: ["1月中旬 午前9時", "共通テスト 当日", ["全国で50万人が、同じ問題を開く", "マークシートの丸が、やけに小さく見える", "深呼吸して、最初のページをめくる"]],
+    私立入試: ["2月 某日 午前9時", "大学入試 当日", ["大きなキャンパスに、受験生の列", "ここまで来たら、やるだけ", "試験開始のチャイムが鳴る"]] }[kind];
+  ovDay.querySelector(".dy-d").textContent = D[0]; ovDay.querySelector(".dy-t").textContent = D[1];
+  ovDay.querySelector(".dy-l").innerHTML = D[2].map((t, i) => `<span style="--i:${i}">${t}</span>`).join("");
+  ovDay.classList.remove("on", "out"); void ovDay.offsetWidth; ovDay.classList.add("on"); Sound.bgm(false); Sound.drum(.9);
+  await skipWait(4200); Sound.press(); ovDay.classList.add("out"); await sleep(350); ovDay.classList.remove("on", "out");
+}
 async function schoolExam({ title, myH, cands, sortedAll }) {
+  await examDay(title);
   // 受験演出: 偏差値表をのぼって止まる
   show("scrExam"); $("examH").textContent = title;
   const luck = gauss(L.rng) * 2.2;
@@ -2080,6 +2147,7 @@ async function sitExam(title, parts, v) {
   return avg;
 }
 async function univExam() {
+  await examDay(L.route === "n" ? "共通テスト" : "私立入試");
   show("scrExam");
   const t = L.track, r = L.route || "p", v = noisy(L, L.rng), parts = EXAM[r][t];
   for (const k of Object.keys(parts)) {
