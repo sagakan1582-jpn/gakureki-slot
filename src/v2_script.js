@@ -18,7 +18,7 @@ const TIER_W = [12, 40, 28, 13, 5, 1.7, 0.3], LO = [0, 1, 3, 5, 7, 10, 15], HI =
 const TIER_NAME = ["空回り", "コツコツ", "いい調子", "伸びた", "赤ペン先生", "金の花丸", "覚醒"];
 const TIER_COL = ["#5a6687", "#e6ecfb", "#39aaff", "#2fdc80", "#ff3b52", "#ffc93c", "linear-gradient(90deg,#ff3d6e,#ffe14a,#3dc8ff)"];
 // 設定1〜6: 東京で 設定4→MARCH、設定5→早慶・旧帝、設定6→東大・京大・医学部 がだいたい中央になるよう合わせた
-const TAL_P = [0.255, 0.30, 0.245, 0.125, 0.06, 0.015], TAL_M = [0.80, 0.91, 1.0, 1.25, 1.38, 1.6];
+const TAL_P = [0.268, 0.31, 0.25, 0.11, 0.05, 0.012], TAL_P_EASY = [0.22, 0.26, 0.22, 0.17, 0.10, 0.03], TAL_M = [0.80, 0.91, 1.0, 1.25, 1.38, 1.6];
 const STAGE = [0.85, 0.85, 0.85, 0.9, 0.9, 0.95, 1.1, 1.1, 1.1, 1.05, 1.05, 1.15];
 const TYPES = ["早熟", "普通", "晩成"], TYPE_P = [0.25, 0.5, 0.25];
 const RUSH_IN = [
@@ -421,7 +421,7 @@ function fit() {
 }
 addEventListener("resize", () => fit());
 let L = null, U = { busy: false, fast: false };
-let form = { track: store.get("track", "bun"), sex: store.get("sex", "m"), pref: store.get("pref", "東京都") };
+let form = { hard: store.get("hard", false), track: store.get("track", "bun"), sex: store.get("sex", "m"), pref: store.get("pref", "東京都") };
 if (!DATA.pref[form.pref]) form.pref = "東京都";
 $("ttPref").innerHTML = PREFS.map(p => `<option value="${p}">${p}</option>`).join("");
 function paintPrefFacts() {
@@ -430,7 +430,7 @@ function paintPrefFacts() {
 }
 function paintTitle() {
   const lives = store.get("lives", 0), best = store.get("best", null);
-  $("ttLife").textContent = `${lives + 1}回目の人生`;
+  $("ttLife").textContent = `${lives + 1}回目の人生`; const hb = $("hardBtn"); hb.setAttribute("aria-pressed", String(!!form.hard)); hb.querySelector("b").textContent = form.hard ? "ON" : "OFF";
   $("ttBest").textContent = best ? `これまでの最高：${best.n}（同い年の約${fmt(best.one)}人に1人）` : "";
   document.querySelectorAll("#ttSex button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === form.sex)));
   $("ttPref").value = form.pref; paintPrefFacts();
@@ -447,7 +447,7 @@ function startLife() {
   store.set("name", typed); store.set("sex", form.sex); store.set("pref", form.pref);
   const seed = (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0; const rng = mulberry32(seed);
   const name = typed || `${SEI[Math.floor(Math.random() * SEI.length)]} ${(form.sex === "f" ? MEI_F : MEI_M)[Math.floor(Math.random() * 10)]}`;
-  L = newLife(rng, name); L.pref = form.pref; L.prefMul = prefMul(form.pref); L.sex = form.sex; U = { busy: false, fast: false };
+  L = newLife(rng, name); L.hard = !!form.hard; if (!L.hard) L.talent = pickW(L.rng, TAL_P_EASY); L.pref = form.pref; L.prefMul = prefMul(form.pref); L.sex = form.sex; U = { busy: false, fast: false };
   build();
   $("trackChip").textContent = form.pref;
   $("yrName").textContent = name; $("yrSchool").textContent = "地元の公立小学校";
@@ -778,39 +778,41 @@ function pickSchool(cands, myH, luck) {
 const G_ORDER = "FEDCBAS";
 function gTap() { if (U.fast) return wait(60); return new Promise(r => $("scrGacha").addEventListener("pointerdown", e => { e.preventDefault(); r(); }, { once: true })); }
 let G_ROWS = null;
-async function flyUp(kind) {
+const G_RGB = { F: "255,255,255", E: "220,230,255", D: "62,199,255", C: "69,224,122", B: "255,59,82", A: "255,201,60", S: "255,125,233" };
+async function flyUp(kind, hint) {
   const rows = G_ROWS; G_ROWS = null; const fly = $("gFly"), pl = $("gPlane"), sc = $("scrGacha");
   if (!rows || rows.length < 3 || U.fast) return;
   let pick = rows; if (rows.length > 44) { const top = rows.slice(0, 10), rest = rows.slice(10), st = rest.length / 34; pick = top.concat(Array.from({ length: 34 }, (_, i) => rest[Math.floor(i * st)])); }
-  pl.innerHTML = `<div class="g-top">頂 点</div>` + pick.map(x => `<div class="g-row" data-r="${x.r || zkRank(kind, x.h)}"><span>${esc(x.n)}</span><i>${(+x.h).toFixed(kind === "u" ? 1 : 0)}</i></div>`).join("");
+  pl.innerHTML = `<div class="g-light" data-r="${hint}" style="--g:${G_RGB[hint]}"></div>` + pick.map(x => `<div class="g-row" data-r="${x.r || zkRank(kind, x.h)}"><span>${esc(x.n)}</span><i>${(+x.h).toFixed(kind === "u" ? 1 : 0)}</i></div>`).join("");
   sc.classList.add("flying"); fly.classList.add("on");
   const H = pl.scrollHeight, from = -(H - 260), to = 10, dur = 2600 + Math.min(1400, pick.length * 25);
   const an = pl.animate([{ transform: `rotateX(64deg) translateY(${from}px)` }, { transform: `rotateX(64deg) translateY(${to}px)` }], { duration: dur, easing: "cubic-bezier(.55,0,.15,1)", fill: "forwards" });
   Sound.drum(dur / 1000 * .8); let k = 0; const tick = setInterval(() => Sound.step(k++ % 8), 140);
-  await an.finished; clearInterval(tick); Sound.stamp(); flash("rgba(255,230,150,.6)");
-  await wait(350); fly.classList.remove("on"); sc.classList.remove("flying"); await wait(250); an.cancel();
+  await an.finished; clearInterval(tick); Sound.stamp(); flash(`rgba(${G_RGB[hint]},.95)`);
+  await wait(450); fly.classList.remove("on"); sc.classList.remove("flying"); await wait(250); an.cancel();
 }
 async function gacha({ title, rank, name, sub, fail }) {
   const sc = $("scrGacha"), env = $("gEnv"), card = $("gCard"), msg = t => $("gMsg").textContent = t;
   const reflow = c => { env.classList.remove("fall", "shake", "wob"); void env.offsetWidth; if (c) env.classList.add(c); };
-  env.className = "g-env"; env.dataset.r = "F"; card.className = "g-card"; card.innerHTML = "";
-  $("gH").textContent = title; show("scrGacha"); await flyUp(title.startsWith("大学") ? "u" : title.startsWith("中学") ? "j" : "h"); Sound.drum(.8);
+  const fi = fail ? 0 : G_ORDER.indexOf(rank), hi = Math.min(5, Math.max(0, fi - Math.floor(L.rng() * 3))), hint = G_ORDER[hi];
+  env.className = "g-env"; env.dataset.r = hint; card.className = "g-card"; card.innerHTML = "";
+  const halo = $("gHalo"); halo.style.setProperty("--g", G_RGB[hint]); halo.dataset.r = hint; halo.classList.remove("on");
+  $("gH").textContent = title; show("scrGacha"); await flyUp(title.startsWith("大学") ? "u" : title.startsWith("中学") ? "j" : "h", hint); halo.classList.add("on"); Sound.drum(.8);
   await wait(200); reflow("fall"); await wait(500); Sound.stamp(); await wait(250);
-  const fi = fail ? 0 : G_ORDER.indexOf(rank);
-  let cur = 0;
+  let cur = hi;
   for (;;) {
-    msg(cur === 0 ? "封筒をタップ！" : "まだ上がる？ タップ！"); await gTap();
+    msg(cur === hi ? "封筒をタップ！" : "まだ上がる？ タップ！"); await gTap();
     if (cur >= fi) { reflow("shake"); Sound.tap(); msg("……ここまで"); await wait(650); break; }
     cur++;
-    if (cur === 6) { reflow("wob"); msg("……ん！？"); for (let b = 0; b < 3; b++) { Sound.heart(); await wait(420); } Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; env.dataset.r = "S"; reflow(""); Sound.boom(6); party("rainbow", centerOf(env)); await wait(700); continue; }
-    reflow("shake"); env.dataset.r = G_ORDER[cur]; Sound.step(cur);
+    if (cur === 6) { reflow("wob"); msg("……ん！？"); for (let b = 0; b < 3; b++) { Sound.heart(); await wait(420); } Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; env.dataset.r = "S"; halo.style.setProperty("--g", G_RGB.S); halo.dataset.r = "S"; reflow(""); Sound.boom(6); party("rainbow", centerOf(env)); await wait(700); continue; }
+    reflow("shake"); env.dataset.r = G_ORDER[cur]; halo.style.setProperty("--g", G_RGB[G_ORDER[cur]]); halo.dataset.r = G_ORDER[cur]; Sound.step(cur);
     if (cur === 5) { Sound.kyuinL(); flash("rgba(255,201,60,.7)"); party("gold", centerOf(env)); }
     else { cur >= 3 ? Sound.kyuinL(.06, .6) : Sound.kyui(); const p = centerOf(env); FX.burst(p.x, p.y, { n: 14 + cur * 8, colors: cur >= 4 ? REDS : GOLDS, speed: 260 }); }
     msg(`${G_ORDER[cur]}ランクに昇格！`); await wait(cur === 5 ? 700 : 420);
   }
   env.style.opacity = "1"; msg("タップで開封！"); await gTap();
   env.classList.add("open"); Sound.word(); await wait(750);
-  env.classList.add("gone"); 
+  env.classList.add("gone"); halo.classList.remove("on"); 
   card.dataset.r = fail ? "F" : rank; card.classList.toggle("fail", !!fail);
   card.innerHTML = `<div class="g-rk">${fail ? "×" : rank}</div><div class="g-st">${fail ? "不合格" : "合格"}</div><b>${esc(name)}</b><small>${sub}</small>`;
   card.classList.add("on");
@@ -1070,7 +1072,7 @@ function finish(dest, di, q, z) {
   const hTag = dest.univ ? `偏差値 ${dest.h.toFixed(1)}${dest.hEst ? "（推定）" : ""}${L.track === "ri" ? `（文系換算 ${(dest.h + 5).toFixed(1)}）` : ""}` : "";
   const sl = s => s ? `${esc(s.n)} <span>（${typeLabel(s.pref, s)}・偏差値${s.h}）</span>` : "";
   $("card").innerHTML = `
-    <div class="kick"><span>${lives}回目の人生 ・ ${esc(L.name)} ・ ${esc(L.pref)} ・ ${L.track === "bun" ? "文系" : "理系"}</span></div>
+    <div class="kick"><span>${L.hard ? '<b class="hard-tag">ハード</b> ・ ' : ""}${lives}回目の人生 ・ ${esc(L.name)} ・ ${esc(L.pref)} ・ ${L.track === "bun" ? "文系" : "理系"}</span></div>
     <div class="stamp" id="stamp">${!dest.univ ? "進路<br>決定" : L.fell ? "併願<br>合格" : "合格"}</div>
     <div class="dest">${esc(dest.n)}<small>${[kind, hTag].filter(Boolean).join(" ・ ")}</small></div>
     <div><span class="title-badge">${esc(title)}</span></div>
@@ -1135,6 +1137,7 @@ function zkPaint() {
 }
 async function zkOpen() { await schoolsReady; const sel = $("zkPref"); if (!sel.options.length) sel.innerHTML = PREFS.map(p => `<option>${p}</option>`).join(""); sel.value = (L && L.pref) || form.pref; zkTab = "u"; zkPaint(); $("zkOv").classList.add("on"); }
 $("zkBtn").addEventListener("click", zkOpen);
+$("hardBtn").addEventListener("click", () => { form.hard = !form.hard; store.set("hard", form.hard); paintTitle(); toast(form.hard ? "ハードモード：素質は現実と同じ割合" : "ノーマル：素質4以上が30%"); });
 $("zkClose").addEventListener("click", () => $("zkOv").classList.remove("on"));
 $("zkOv").addEventListener("click", e => { if (e.target.id === "zkOv") $("zkOv").classList.remove("on"); });
 document.querySelectorAll("[data-zt]").forEach(b => b.addEventListener("click", () => { zkTab = b.dataset.zt; zkPaint(); }));
@@ -1172,7 +1175,7 @@ function openSheet() {
   <div class="tw"><table><tr><th>色</th><th class="r">伸び</th><th class="r">基本の出やすさ</th></tr>
   ${TIER_NAME.map((n, i) => `<tr><td><i class="sw" style="background:${TIER_COL[i]}"></i>${n}</td><td class="r">${i === 0 ? "0" : `+${LO[i]}〜${HI[i]}`}</td><td class="r">${TIER_W[i]}%</td></tr>`).join("")}</table></div>
   <p>設定は東京の場合、設定4でMARCH、設定5で早慶・旧帝、設定6で東大・京大がだいたい真ん中に来るように合わせています。大学進学率が低い県ほど伸びにくく（東京1.00〜いちばん低い県0.86倍）、同じ設定でも地方のほうが難しくなります。東京大学は科類別に分け、偏差値は東大全体の値から各科類の難しさの差を足し引きした推定、在籍者は前期定員の比で按分しています。</p>
-  <p>小学校は1年に1回、中学・高校は前期・後期の年2回（各6回、計18回）回します。中高の1回あたりの伸びは小学校の0.55倍です。素質（設定1〜6、割合 25.5/30/24.5/12.5/6/1.5%）は画面には出ず、上の色の出やすさと数字の上がり幅（設定1で0.85倍〜設定6で1.28倍）の両方に効きます。確変、得意・苦手、学年、通う学校でも上の色の出やすさが変わります。70点・85点を超えると伸びにくくなります。</p>
+  <p>小学校は1年に1回、中学・高校は前期・後期の年2回（各6回、計18回）回します。中高の1回あたりの伸びは小学校の0.55倍です。素質（設定1〜6、割合 ノーマルは22/26/22/17/10/3%（4以上30%）、ハードモードは現実想定の26.8/31/25/11/5/1.2%。進路の順位はハードの割合の同学年の中で決まります）は画面には出ず、上の色の出やすさと数字の上がり幅（設定1で0.85倍〜設定6で1.28倍）の両方に効きます。確変、得意・苦手、学年、通う学校でも上の色の出やすさが変わります。70点・85点を超えると伸びにくくなります。</p>
   <h3>都道府県の数字</h3>
   <div class="tw"><table><tr><th>都道府県</th><th class="r">中受率</th><th class="r">大学</th><th class="r">短大</th><th class="r">専門</th><th class="r">中学数</th><th class="r">高校数</th></tr>${prefRows}</table></div>
   <p class="tiny" style="color:#5d6577">中受率＝（国立中＋私立中＋中等教育学校前期課程の1年生＋公立併設型中高一貫校の1学年定員）÷（中学校＋中等教育学校前期課程の1年生）。併設型の定員は各教育委員会の募集要項から集計しました（令和7年度の値がわかる学校はその値）。進学率は高校所在地別の現役進学率（令和7年3月卒）。中学数・高校数はゲームに入っている偏差値つきの学校数です。</p>

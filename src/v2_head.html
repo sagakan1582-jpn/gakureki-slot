@@ -749,6 +749,20 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #scrExam .erow > span:first-child{white-space:nowrap;min-width:3.2em}
 
 button,.choice,#scrGacha,.cutin{touch-action:manipulation}
+
+.g-light{height:260px;margin:0 -60px;border-radius:50%;background:radial-gradient(closest-side,#fff 0%,rgba(var(--g),1) 30%,rgba(var(--g),.55) 55%,transparent 100%);filter:blur(4px)}
+.g-light[data-r=S]{background:radial-gradient(closest-side,#fff 0%,#ffd6f5 20%,#ff7de9 40%,#7de9ff 60%,transparent 100%)}
+.g-halo{position:absolute;left:50%;top:185px;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.95) 0%,rgba(var(--g,255,255,255),.85) 22%,rgba(var(--g,255,255,255),.35) 50%,transparent 75%);opacity:0;transform:scale(.4);transition:opacity .5s,transform .6s cubic-bezier(.2,1.3,.4,1);pointer-events:none}
+.g-halo.on{opacity:1;transform:scale(1);animation:haloPulse 1.6s ease-in-out infinite}
+@keyframes haloPulse{50%{filter:brightness(1.25);transform:scale(1.06)}}
+.g-halo[data-r=S]{background:radial-gradient(closest-side,#fff 0%,rgba(255,125,233,.85) 25%,rgba(125,233,255,.5) 50%,transparent 75%)}
+
+.t-left{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.hard-btn{min-width:74px;padding:6px 10px;border-radius:10px;border:1px solid #3a4560;background:#050b17;color:#8d97ad;font:inherit;font-size:12px;font-weight:800;line-height:1.2}
+.hard-btn b{display:block;font-size:13px;margin-top:2px}
+.hard-btn[aria-pressed=true]{border-color:#ff3b52;background:linear-gradient(180deg,#3a0712,#16030a);color:#ffd0d6;box-shadow:0 0 14px rgba(255,59,82,.5)}
+.hard-btn[aria-pressed=true] b{color:#ff3b52}
+.hard-tag{color:#ff5a6e;font-weight:900}
 </style>
 
 <div class="app" id="app">
@@ -779,9 +793,9 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
       <button type="submit" class="btn-main" id="ttStart">入学する</button>
     </form>
     <div class="t-foot">
-      <span class="tiny" id="ttLife">1回目の人生</span>
+      <div class="t-left"><span class="tiny" id="ttLife">1回目の人生</span><button class="link" type="button" data-open-sheet>確率と出典</button></div>
       <button class="zk-btn" type="button" id="zkBtn">📖 図鑑 <span id="zkCount"></span></button>
-      <button class="link" type="button" data-open-sheet>確率と出典</button>
+      <button class="hard-btn" type="button" id="hardBtn" aria-pressed="false">ハード<br>モード<b>OFF</b></button>
     </div>
     <p class="tiny" id="ttBest"></p>
   </section>
@@ -791,6 +805,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
     <div class="g-fly" id="gFly"><div class="g-plane" id="gPlane"></div></div>
     <div class="g-h" id="gH">合格発表</div>
     <div class="g-stage">
+      <div class="g-halo" id="gHalo"></div>
       <div class="g-env" id="gEnv"><div class="e-back"></div><div class="e-letter"><span>合格通知書在中</span></div><div class="e-front"><span class="e-to">親展</span></div><div class="e-flap"></div><div class="e-seal">合</div></div>
       <div class="g-card" id="gCard"></div>
     </div>
