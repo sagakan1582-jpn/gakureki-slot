@@ -2018,7 +2018,7 @@ function finish(dest, di, q, z) {
   let above = null; for (let i = di - 1; i >= 0; i--) if (lad[i].k === dest.k || !dest.univ) { above = lad[i]; break; }
   const need = above ? Math.max(0, q - above.c1) : 0;
   const kind = dest.k === "n" ? "国公立" : dest.k === "p" ? "私立" : "";
-  const hTag = dest.univ ? `偏差値 ${dest.h.toFixed(1)}${dest.hEst ? "（推定）" : ""}${L.track === "ri" ? `（文系換算 ${(dest.h + 5).toFixed(1)}）` : ""}` : "";
+  const hTag = dest.univ ? `偏差値 ${(dest.h + (L.track === "ri" ? 5 : 0)).toFixed(1)}${dest.hEst ? "（推定）" : ""}` : "";
   const sl = s => s ? `${esc(s.n)} <span>（${typeLabel(s.pref, s)}・偏差値${s.h}）</span>` : "";
   $("card").innerHTML = `
     <div class="kick"><span>${L.hard ? '<b class="hard-tag">ハード</b> ・ ' : ""}${lives}回目の人生 ・ ${esc(L.name)} ・ ${esc(L.pref)} ・ ${L.track === "bun" ? "文系" : "理系"}</span></div>
