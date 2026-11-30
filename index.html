@@ -973,6 +973,12 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .easy-note{display:none;margin:2px 4px 0;padding:8px 12px;border-radius:10px;background:rgba(0,30,14,.7);border:1px solid #2fdc80;color:#d8ffe8;font-size:12.5px;line-height:1.5;text-align:center}
 .easy-note b{color:#5bf09d;font-size:14px}
 .app[data-mode="easy"] .easy-note{display:block}
+
+/* 分かれ道: 下の選択肢カードを空いた所まで伸ばす */
+#scrFork .fk-bottom{flex:1 1 auto;margin-top:0}
+#scrFork #forkChoices{flex:1 1 auto;grid-auto-rows:1fr}
+#forkChoices .choice{min-height:clamp(230px,62vw,280px)}
+#forkChoices .choice .c-ic{margin-top:auto!important;margin-bottom:auto!important;font-size:clamp(56px,17vw,84px)!important}
 </style>
 
 <div class="app" id="app">
@@ -1833,7 +1839,7 @@ $("sndBtn").addEventListener("click", () => { const on = Sound.toggle(); $("sndB
 const FK_IC = t => /塾/.test(t) && !/行かない/.test(t) ? "📚" : /行かない/.test(t) ? "⚽" : /中学受験/.test(t) ? "✏️" : /公立中/.test(t) ? "🏫" : /文系/.test(t) ? "📖" : /理系/.test(t) ? "🔬" : /内部/.test(t) ? "🏛️" : /外部/.test(t) ? "🚪" : /国立大附属/.test(t) ? "🎓" : /私立/.test(t) ? "🏰" : /公立/.test(t) ? "🏫" : /国公立/.test(t) ? "⚖️" : "⭐";
 function fork(h, say, opts, quote, chip) {
   return new Promise(res => {
-    $("forkH").innerHTML = h; $("forkQ").textContent = quote ? `「${quote}」` : ""; $("forkSay").innerHTML = say;
+    $("forkH").innerHTML = h.includes("<br>") ? h : h.replace("、", "、<br>"); $("forkQ").textContent = quote ? `「${quote}」` : ""; $("forkSay").innerHTML = say;
     $("forkChip").textContent = chip || ""; $("forkWho").textContent = quote ? "🧑‍🏫" : "🤔";
     let sel = opts.findIndex(o => o.def); if (sel < 0) sel = Math.max(0, opts.findIndex(o => o.hot));
     const fc = $("forkChoices"); fc.style.cssText = `--n:${Math.min(3, opts.length)}`;

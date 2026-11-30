@@ -719,7 +719,7 @@ $("sndBtn").addEventListener("click", () => { const on = Sound.toggle(); $("sndB
 const FK_IC = t => /塾/.test(t) && !/行かない/.test(t) ? "📚" : /行かない/.test(t) ? "⚽" : /中学受験/.test(t) ? "✏️" : /公立中/.test(t) ? "🏫" : /文系/.test(t) ? "📖" : /理系/.test(t) ? "🔬" : /内部/.test(t) ? "🏛️" : /外部/.test(t) ? "🚪" : /国立大附属/.test(t) ? "🎓" : /私立/.test(t) ? "🏰" : /公立/.test(t) ? "🏫" : /国公立/.test(t) ? "⚖️" : "⭐";
 function fork(h, say, opts, quote, chip) {
   return new Promise(res => {
-    $("forkH").innerHTML = h; $("forkQ").textContent = quote ? `「${quote}」` : ""; $("forkSay").innerHTML = say;
+    $("forkH").innerHTML = h.includes("<br>") ? h : h.replace("、", "、<br>"); $("forkQ").textContent = quote ? `「${quote}」` : ""; $("forkSay").innerHTML = say;
     $("forkChip").textContent = chip || ""; $("forkWho").textContent = quote ? "🧑‍🏫" : "🤔";
     let sel = opts.findIndex(o => o.def); if (sel < 0) sel = Math.max(0, opts.findIndex(o => o.hot));
     const fc = $("forkChoices"); fc.style.cssText = `--n:${Math.min(3, opts.length)}`;
