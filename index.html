@@ -1515,7 +1515,7 @@ const Sound = (() => {
     count(k = 0) { tone(1400 + k * 900, .025, "square", .012); },
     gradeUp(i = 0) { arp([C * 2, C * 3], .06, .05, 0, "triangle"); },
     role(up) { if (up) { arp([C, C * 1.5, C * 2], .07, .06, 0, "square"); tone(C * 3, .3, "sine", .04, .2); } else { tone(300, .15, "square", .04); tone(220, .2, "square", .04, .12); } },
-    forkIn() { tone(200, .9, "sawtooth", .04, 0, 900, .3); arp([C, C * 1.5, C * 2], .1, .05, .5, "triangle"); thump(.5, .35); coin(6, .8); },
+    forkIn() { noise(.5, .07, 0, 10000, 3000, 4000); arp([C * 1.5, C * 2, C * 2.52, C * 3], .06, .05, 0, "triangle"); tone(C * 4, 1.1, "sine", .035, .26); thump(.02, .3); coin(5, .35); },   // キラッと上がるチャイム
     pick() { thump(0, .45); arp([C * 1.5, C * 2, C * 3], .05, .06, .03, "square"); },
     heart() { tone(70, .16, "sine", .7, 0, 40); noise(.05, .1, 0, 300); tone(62, .2, "sine", .55, .19, 36); },
     tap() { tone(1500, .03, "square", .02); },
