@@ -741,7 +741,7 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 .g-row span{flex:1;overflow:hidden;text-overflow:ellipsis}.g-row i{font-style:normal;font-family:var(--f-num);color:var(--c,#8a93a6);font-size:20px}
 .g-row[data-r=E]{--c:#c9d1e0}.g-row[data-r=D]{--c:#3ec7ff}.g-row[data-r=C]{--c:#45e07a}.g-row[data-r=B]{--c:#ff3b52}.g-row[data-r=A]{--c:#ffc93c}.g-row[data-r=S]{--c:#ff7de9;box-shadow:0 0 18px rgba(255,125,233,.5)}
 .g-top{height:120px;display:grid;place-items:center;font:900 40px var(--f-stamp),serif;background:var(--goldgrad);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.3em}
-#scrGacha.flying .g-stage,#scrGacha.flying .g-msg{visibility:hidden}
+#scrGacha.flying .g-stage,#scrGacha.flying .g-msg,#scrGacha.flying .g-h{visibility:hidden}
 
 #scrExam .ladder{display:none}
 #scrExam{justify-content:center}
@@ -793,6 +793,17 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .app[data-hard="1"] .hard-note{display:block}
 .app[data-hard="1"] #scrTitle .t-logo{background:linear-gradient(180deg,#fff3b0 0%,#ffb020 35%,#ff3b1a 70%,#b3120f 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 0 #4a0000) drop-shadow(0 0 22px rgba(255,80,20,.7))}
 .app[data-hard="1"] #scrTitle .form{border-color:#ff3b52;box-shadow:0 0 0 1px #000,0 0 30px rgba(255,59,82,.35)}
+
+.g-env,.g-halo,.g-bg{display:none!important}
+.g-card{top:120px}
+.g-row.hit{animation:rowHit .38s ease-in-out infinite alternate;border-color:#fff;box-shadow:0 0 0 3px var(--c),0 0 40px var(--c);position:relative;z-index:2}
+@keyframes rowHit{to{filter:brightness(1.6)}}
+
+.app[data-hard="1"]{background:radial-gradient(120% 50% at 50% -10%,rgba(255,60,40,.22),transparent 60%),radial-gradient(100% 45% at 50% 110%,rgba(255,80,20,.22),transparent 70%),#1a0306!important}
+.app[data-hard="1"] .cab{border-color:#5a1420;box-shadow:inset 0 0 0 4px #12020a,inset 0 0 0 5px #5a1420,0 0 30px rgba(255,59,82,.15)}
+.app[data-hard="1"] .reel,.app[data-hard="1"] .tbox,.app[data-hard="1"] .sheet-card{border-color:#4a1420}
+.app[data-hard="1"] .hud .chip::before{content:"🔥HARD ";color:#ff5a3d;font-weight:900}
+.panel.zk.hard{border:1px solid #ff3b52}
 </style>
 
 <div class="app" id="app">
@@ -802,7 +813,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
     <div class="t-hero">
       <div class="t-kicker">地元で中学・高校を勝ち抜いて、全国の大学へ</div>
       <h1 class="t-logo">学歴<br>スロット</h1>
-      <p class="hard-note" id="hardNote">🔥 <b>ハードモード</b><br>素質（設定）の割合が現実と同じ。設定4以上は約6人に1人で、ノーマル（約3人に1人）の半分ほど。難関校・難関大は本当に狭き門です。</p>
+      <p class="hard-note" id="hardNote">🔥 <b>ハードモード</b><br>合格できる割合が現実と同じ。難関校・難関大は本当に狭き門です。</p>
     </div>
     <form class="form" id="ttForm" autocomplete="off">
       <div style="display:flex;flex-direction:column;gap:6px">

@@ -430,7 +430,7 @@ function paintPrefFacts() {
 }
 function paintTitle() {
   const lives = store.get("lives", 0), best = store.get("best", null);
-  $("ttLife").textContent = `${lives + 1}回目の人生`; $("app").dataset.hard = form.hard ? "1" : ""; const hb = $("hardBtn"); hb.setAttribute("aria-pressed", String(!!form.hard)); hb.querySelector("b").textContent = form.hard ? "ON" : "OFF";
+  $("ttLife").textContent = `${lives + 1}回目の人生`; $("app").dataset.hard = form.hard ? "1" : ""; zkCount(); const hb = $("hardBtn"); hb.setAttribute("aria-pressed", String(!!form.hard)); hb.querySelector("b").textContent = form.hard ? "ON" : "OFF";
   $("ttBest").textContent = best ? `これまでの最高：${best.n}（同い年の約${fmt(best.one)}人に1人）` : "";
   document.querySelectorAll("#ttSex button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === form.sex)));
   $("ttPref").value = form.pref; paintPrefFacts();
@@ -779,49 +779,51 @@ const G_ORDER = "FEDCBAS";
 function gTap() { if (U.fast) return wait(60); return new Promise(r => $("scrGacha").addEventListener("pointerdown", e => { e.preventDefault(); r(); }, { once: true })); }
 let G_ROWS = null;
 const G_RGB = { F: "255,255,255", E: "220,230,255", D: "62,199,255", C: "69,224,122", B: "255,59,82", A: "255,201,60", S: "255,125,233" };
-async function flyUp(kind, hint) {
+async function flyUp(kind, target, fi) {
   const rows = G_ROWS; G_ROWS = null; const fly = $("gFly"), pl = $("gPlane"), sc = $("scrGacha");
   if (!rows || rows.length < 3 || U.fast) return;
   let pick = rows; if (rows.length > 44) { const top = rows.slice(0, 10), rest = rows.slice(10), st = rest.length / 34; pick = top.concat(Array.from({ length: 34 }, (_, i) => rest[Math.floor(i * st)])); }
-  pl.innerHTML = `<div class="g-light" data-r="${hint}" style="--g:${G_RGB[hint]}"></div><div style="height:520px"></div>` + pick.map(x => `<div class="g-row" data-r="${x.r || zkRank(kind, x.h)}"><span>${esc(x.n)}</span><i>${(+x.h).toFixed(kind === "u" ? 1 : 0)}</i></div>`).join("");
+  if (target && !pick.some(x => x.n === target)) { const t = rows.find(x => x.n === target); if (t) { pick = pick.concat([t]).sort((a, b) => b.h - a.h); } }
+  pl.innerHTML = pick.map(x => `<div class="g-row${target && x.n === target ? " tgt" : ""}" data-r="${x.r || zkRank(kind, x.h)}"><span>${esc(x.n)}</span><i>${(+x.h).toFixed(kind === "u" ? 1 : 0)}</i></div>`).join("");
   sc.classList.add("flying"); fly.classList.add("on");
-  const H = pl.scrollHeight, from = -(H - 260), to = -60, dur = 3400 + Math.min(1400, pick.length * 25);
-  // カメラワーク: 傾き・ロール・左右振りを入れながら駆け上がる(最後は正面に戻して光へ)
+  const H = pl.scrollHeight, Hc = fly.clientHeight, y0 = pl.offsetTop, from = -(H - 260), yTop = 40;
+  const T = (a, s2, rx, rz, tx, b) => `translateY(${a}px) scale(${s2}) rotateX(${rx}deg) rotateZ(${rz}deg) translateX(${tx}px) translateY(${b}px)`;
+  // 1) 駆け上がり: 揺れはそのまま、速度は全体で1本のなめらかな曲線
   const ez = o => o < .5 ? 4 * o * o * o : 1 - Math.pow(-2 * o + 2, 3) / 2, sw = L.rng() < .5 ? 1 : -1;
-  const cam = [[0, 74, -14, -50, 1.0], [.18, 60, 12, 40, 1.08], [.38, 70, -10, -30, 1.0], [.58, 54, 14, 45, 1.12], [.76, 66, -6, -15, 1.04], [.9, 60, 3, 0, 1.0], [1, 62, 0, 0, 1.0]];
-  const an = pl.animate(cam.map(([o, rx, rz, tx, sc2]) => ({ offset: o, transform: `scale(${sc2}) rotateX(${rx}deg) rotateZ(${rz * sw}deg) translateX(${tx * sw}px) translateY(${from + (to - from) * ez(o)}px)`, easing: "ease-in-out" })), { duration: dur, fill: "forwards" });
-  Sound.drum(dur / 1000 * .8); let k = 0; const tick = setInterval(() => Sound.step(k++ % 8), 140);
-  const bg = $("gBg"); setTimeout(() => { sc.style.setProperty("--g", G_RGB[hint]); bg.dataset.r = hint; bg.className = "g-bg burst"; Sound.boom(3); }, dur * .9);
-  await an.finished; clearInterval(tick); Sound.stamp();
-  await wait(450); bg.className = "g-bg on"; fly.classList.remove("on"); sc.classList.remove("flying"); await wait(250); an.cancel();
+  const cam = [[0, 74, -14, -50, 1.0], [.18, 60, 12, 40, 1.08], [.38, 70, -10, -30, 1.0], [.58, 54, 14, 45, 1.12], [.76, 66, -6, -15, 1.04], [.9, 62, 3, 0, 1.0], [1, 60, 0, 0, 1.0]];
+  const d1 = 3000 + Math.min(1400, pick.length * 25);
+  const a1 = pl.animate(cam.map(([o, rx, rz, tx, s2]) => ({ offset: o, transform: T(0, s2, rx, rz * sw, tx * sw, from + (yTop - from) * ez(o)) })), { duration: d1, fill: "forwards", easing: "linear" });
+  Sound.drum(d1 / 1000 * .8); let k = 0; const tick = setInterval(() => Sound.step(k++ % 8), 140);
+  await a1.finished; clearInterval(tick);
+  // 2) 頂上でカメラが上を向き、表全体を真上から見下ろす
+  const tg0 = pl.querySelector(".tgt"), cy = tg0 ? Math.min(H - (Hc * .9), Math.max(Hc * .9, tg0.offsetTop)) : H / 2;
+  const s2 = Math.max(.5, Math.min(1, (Hc - 40) / H)), A2 = Hc / 2 - y0 - s2 * (s2 * H <= Hc ? H / 2 : cy);
+  const a2 = pl.animate([{ transform: T(0, 1, 60, 0, 0, yTop) }, { transform: T(A2, s2, 0, 0, 0, 0) }], { duration: 1300, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
+  Sound.yokoku(4); await a2.finished; a1.cancel();
+  const tg = pl.querySelector(".tgt");
+  if (tg) {
+    tg.classList.add("hit"); $("gMsg").textContent = ""; for (let b = 0; b < 3; b++) { Sound.heart(); await wait(380 - b * 60); }
+    // 3) 決まった学校の欄へダイブ
+    const fr = fly.getBoundingClientRect(), tr = tg.getBoundingClientRect(), base = fr.top + y0;
+    const oy = ((tr.top + tr.height / 2) - base - A2) / s2, S3 = 2.8, A3 = Hc / 2 - y0 - S3 * oy;
+    const a3 = pl.animate([{ transform: T(A2, s2, 0, 0, 0, 0) }, { transform: T(Hc / 2 - y0 - 1.4 * oy, 1.4, 0, 0, 30, 0), offset: .5 }, { transform: T(A3, S3, 0, 0, 70, 0) }], { duration: 1100, easing: "cubic-bezier(.6,0,.4,1)", fill: "forwards" });
+    fi >= 4 ? Sound.kyuinL() : Sound.kyui(); await a3.finished; a2.cancel();
+    flash(`rgba(${G_RGB[G_ORDER[Math.min(fi, 5)]]},.95)`);
+  } else { Sound.lose(); await wait(700); }
+  fly.classList.remove("on"); sc.classList.remove("flying"); await wait(300); pl.getAnimations().forEach(a => a.cancel());
 }
 async function gacha({ title, rank, name, sub, fail }) {
-  const sc = $("scrGacha"), env = $("gEnv"), card = $("gCard"), msg = t => $("gMsg").textContent = t;
-  const reflow = c => { env.classList.remove("fall", "shake", "wob"); void env.offsetWidth; if (c) env.classList.add(c); };
-  const fi = fail ? 0 : G_ORDER.indexOf(rank), hi = Math.min(5, Math.max(0, fi - Math.floor(L.rng() * 3))), hint = G_ORDER[hi];
-  env.className = "g-env"; env.dataset.r = hint; card.className = "g-card"; card.innerHTML = "";
-  $("gBg").className = "g-bg"; const halo = $("gHalo"); halo.style.setProperty("--g", G_RGB[hint]); halo.dataset.r = hint; halo.classList.remove("on");
-  $("gH").textContent = title; show("scrGacha"); await flyUp(title.startsWith("大学") ? "u" : title.startsWith("中学") ? "j" : "h", hint); halo.classList.add("on"); Sound.drum(.8);
-  await wait(200); reflow("fall"); await wait(500); Sound.stamp(); await wait(250);
-  let cur = hi;
-  for (;;) {
-    msg(cur === hi ? "封筒をタップ！" : "まだ上がる？ タップ！"); await gTap();
-    if (cur >= fi) { reflow("shake"); Sound.tap(); msg("……ここまで"); await wait(650); break; }
-    cur++;
-    if (cur === 6) { reflow("wob"); msg("……ん！？"); for (let b = 0; b < 3; b++) { Sound.heart(); await wait(420); } Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; env.dataset.r = "S"; halo.style.setProperty("--g", G_RGB.S); halo.dataset.r = "S"; sc.style.setProperty("--g", G_RGB.S); $("gBg").dataset.r = "S"; reflow(""); Sound.boom(6); party("rainbow", centerOf(env)); await wait(700); continue; }
-    reflow("shake"); env.dataset.r = G_ORDER[cur]; halo.style.setProperty("--g", G_RGB[G_ORDER[cur]]); halo.dataset.r = G_ORDER[cur]; sc.style.setProperty("--g", G_RGB[G_ORDER[cur]]); $("gBg").dataset.r = G_ORDER[cur]; Sound.step(cur);
-    if (cur === 5) { Sound.kyuinL(); flash("rgba(255,201,60,.7)"); party("gold", centerOf(env)); }
-    else { cur >= 3 ? Sound.kyuinL(.06, .6) : Sound.kyui(); const p = centerOf(env); FX.burst(p.x, p.y, { n: 14 + cur * 8, colors: cur >= 4 ? REDS : GOLDS, speed: 260 }); }
-    msg(`${G_ORDER[cur]}ランクに昇格！`); await wait(cur === 5 ? 700 : 420);
-  }
-  env.style.opacity = "1"; msg("タップで開封！"); await gTap();
-  env.classList.add("open"); Sound.word(); await wait(750);
-  env.classList.add("gone"); halo.classList.remove("on"); 
+  const sc = $("scrGacha"), card = $("gCard"), msg = t => $("gMsg").textContent = t;
+  const fi = fail ? 0 : G_ORDER.indexOf(rank);
+  card.className = "g-card"; card.innerHTML = "";
+  $("gH").textContent = title; show("scrGacha");
+  await flyUp(title.startsWith("大学") ? "u" : title.startsWith("中学") ? "j" : "h", fail ? null : name, fi);
+  if (fi === 6) { Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; Sound.boom(6); }
   card.dataset.r = fail ? "F" : rank; card.classList.toggle("fail", !!fail);
   card.innerHTML = `<div class="g-rk">${fail ? "×" : rank}</div><div class="g-st">${fail ? "不合格" : "合格"}</div><b>${esc(name)}</b><small>${sub}</small>`;
   card.classList.add("on");
   if (fail) Sound.fail(); else { Sound.stamp(); const p = centerOf(card); if (fi >= 5) party(fi === 6 ? "rainbow" : "gold", p); else FX.burst(p.x, p.y, { n: 30 + fi * 12, colors: fi >= 4 ? REDS : GOLDS, speed: 360 }); if (fi >= 4) Sound.kyuin(fi === 6 ? 6 : 3); }
-  await wait(900); msg("タップで次へ"); await gTap(); Sound.pick(); msg(""); env.style.opacity = ""; $("gBg").className = "g-bg";
+  await wait(900); msg("タップで次へ"); await gTap(); Sound.pick(); msg("");
 }
 async function schoolExam({ title, myH, cands, sortedAll }) {
   // 受験演出: 偏差値表をのぼって止まる
@@ -1114,14 +1116,15 @@ const ZK_TH = { u: [67, 62, 57, 52, 47, 42], h: [70, 65, 60, 55, 50, 45], j: [65
 const zkRank = (k, h) => { const t = ZK_TH[k]; const i = t.findIndex(x => h >= x); return "SABCDE"[i] || "F"; };
 const uH = u => u.bo || !u.ro ? (u.b ?? u.r) : (u.r ?? u.b) + 5;
 let zkTab = "u", zkLast = null;
+const zkKey = () => ((L && $("scrResult").classList.contains("on") ? L.hard : form.hard) ? "zkh" : "zk");
 function zkAdd(dest) {
-  const z = store.get("zk", { u: {}, h: {}, j: {} }); const add = (k, key) => { z[k][key] = (z[k][key] || 0) + 1; };
+  const key = L.hard ? "zkh" : "zk", z = store.get(key, { u: {}, h: {}, j: {} }); const add = (k, key) => { z[k][key] = (z[k][key] || 0) + 1; };
   if (dest.univ) add("u", dest.n); if (L.hs) add("h", L.hs.pref + "|" + L.hs.n); if (L.jh) add("j", L.jh.pref + "|" + L.jh.n);
-  store.set("zk", z); zkLast = { u: dest.univ ? dest.n : null, h: L.hs && L.hs.pref + "|" + L.hs.n, j: L.jh && L.jh.pref + "|" + L.jh.n }; zkCount();
+  store.set(key, z); zkLast = { u: dest.univ ? dest.n : null, h: L.hs && L.hs.pref + "|" + L.hs.n, j: L.jh && L.jh.pref + "|" + L.jh.n }; zkCount();
 }
-function zkCount() { const z = store.get("zk", { u: {}, h: {}, j: {} }); const n = Object.keys(z.u).length; $("zkCount").textContent = n ? `${n}校` : ""; }
+function zkCount() { const z = store.get(zkKey(), { u: {}, h: {}, j: {} }); const n = Object.keys(z.u).length; $("zkCount").textContent = n ? `${n}校` : ""; }
 function zkPaint() {
-  const z = store.get("zk", { u: {}, h: {}, j: {} }), pref = $("zkPref").value;
+  const z = store.get(zkKey(), { u: {}, h: {}, j: {} }), pref = $("zkPref").value;
   document.querySelectorAll("[data-zt]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.zt === zkTab)));
   $("zkPref").hidden = zkTab === "u";
   let items;
@@ -1139,9 +1142,9 @@ function zkPaint() {
   }).join("");
   $("zkBody").scrollTop = 0;
 }
-async function zkOpen() { await schoolsReady; const sel = $("zkPref"); if (!sel.options.length) sel.innerHTML = PREFS.map(p => `<option>${p}</option>`).join(""); sel.value = (L && L.pref) || form.pref; zkTab = "u"; zkPaint(); $("zkOv").classList.add("on"); }
+async function zkOpen() { $("zkPanel").querySelector("h2").textContent = form.hard ? "🔥 ハード図鑑" : "図鑑"; await schoolsReady; const sel = $("zkPref"); if (!sel.options.length) sel.innerHTML = PREFS.map(p => `<option>${p}</option>`).join(""); sel.value = (L && L.pref) || form.pref; zkTab = "u"; zkPaint(); $("zkOv").classList.add("on"); }
 $("zkBtn").addEventListener("click", zkOpen);
-$("hardBtn").addEventListener("click", () => { form.hard = !form.hard; store.set("hard", form.hard); paintTitle(); toast(form.hard ? "ハードモード：素質は現実と同じ割合" : "ノーマル：素質4以上が30%"); });
+$("hardBtn").addEventListener("click", () => { form.hard = !form.hard; store.set("hard", form.hard); paintTitle(); toast(form.hard ? "ハードモード：合格できる割合が現実と同じ" : "ノーマル：素質4以上が30%"); });
 $("zkClose").addEventListener("click", () => $("zkOv").classList.remove("on"));
 $("zkOv").addEventListener("click", e => { if (e.target.id === "zkOv") $("zkOv").classList.remove("on"); });
 document.querySelectorAll("[data-zt]").forEach(b => b.addEventListener("click", () => { zkTab = b.dataset.zt; zkPaint(); }));
