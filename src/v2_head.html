@@ -1,4 +1,4 @@
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,minimum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>学歴スロット</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -714,6 +714,34 @@ body{margin:0}.app{box-sizing:border-box}
 .g-env.open .e-seal{opacity:0}
 .g-env.open .e-letter{transform:translateY(-110px)}
 .g-env.gone{transition:opacity .35s;opacity:.0!important;animation:none}
+
+html,body{touch-action:manipulation;overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;height:100%;overflow:hidden}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select{-webkit-user-select:text;user-select:text}
+.app{height:100dvh;overflow:hidden}
+.panel,#zkBody{overscroll-behavior:contain;touch-action:pan-y}
+
+.g-env[data-r=E] .e-front,.g-env[data-r=E] .e-flap{background:linear-gradient(160deg,#ffffff,#dfe4ee)}.g-env[data-r=E] .e-back{background:#c3cad8}
+.g-env[data-r=D] .e-front,.g-env[data-r=D] .e-flap{background:linear-gradient(160deg,#8fdcff,#2a8fd6)}.g-env[data-r=D] .e-back{background:#1b6aa8}
+.g-env[data-r=C] .e-front,.g-env[data-r=C] .e-flap{background:linear-gradient(160deg,#9ff5bd,#22a856)}.g-env[data-r=C] .e-back{background:#167a3d}
+.g-env[data-r=B] .e-front,.g-env[data-r=B] .e-flap{background:linear-gradient(160deg,#ff8d9c,#d01a37)}.g-env[data-r=B] .e-back{background:#8f0c22}
+.g-env[data-r=A] .e-back{background:#a8740a}
+.g-env[data-r=S] .e-front,.g-env[data-r=S] .e-flap{background:var(--rainbowg);background-size:200% 100%;animation:rainbow 2s linear infinite}.g-env[data-r=S] .e-back{background:#6b3fa0}
+.g-env[data-r=D] .e-seal,.g-env[data-r=C] .e-seal,.g-env[data-r=B] .e-seal{--c:#d99a12;--c2:#fff1a8}
+.g-env[data-r=A] .e-seal{--c:#c8102e;--c2:#ff7d8e}
+.g-env .e-front,.g-env .e-flap{transition:background .3s}
+.g-env[data-r=D] .e-to,.g-env[data-r=C] .e-to,.g-env[data-r=B] .e-to,.g-env[data-r=S] .e-to{color:#fff;border-color:#fff}
+
+#scrGacha{position:relative}
+#scrGacha > *:not(.g-fly){position:relative;z-index:1}
+.g-fly{position:absolute;inset:-10px -16px;overflow:hidden;perspective:420px;perspective-origin:50% 0%;pointer-events:none;opacity:0;transition:opacity .4s;z-index:0}
+.g-fly.on{opacity:1}
+.g-plane{position:absolute;left:50%;top:38%;width:320px;margin-left:-160px;transform-origin:50% 0;display:flex;flex-direction:column;gap:6px;will-change:transform}
+.g-row{display:flex;align-items:center;gap:10px;height:50px;padding:0 12px;border-radius:8px;background:linear-gradient(90deg,rgba(20,34,58,.95),rgba(8,14,28,.95));border:1px solid #233355;border-left:8px solid var(--c,#5d6577);font-weight:900;color:#e8edf6;font-size:17px;white-space:nowrap;overflow:hidden}
+.g-row span{flex:1;overflow:hidden;text-overflow:ellipsis}.g-row i{font-style:normal;font-family:var(--f-num);color:var(--c,#8a93a6);font-size:20px}
+.g-row[data-r=E]{--c:#c9d1e0}.g-row[data-r=D]{--c:#3ec7ff}.g-row[data-r=C]{--c:#45e07a}.g-row[data-r=B]{--c:#ff3b52}.g-row[data-r=A]{--c:#ffc93c}.g-row[data-r=S]{--c:#ff7de9;box-shadow:0 0 18px rgba(255,125,233,.5)}
+.g-top{height:120px;display:grid;place-items:center;font:900 40px var(--f-stamp),serif;background:var(--goldgrad);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.3em}
+#scrGacha.flying .g-stage,#scrGacha.flying .g-msg{visibility:hidden}
 </style>
 
 <div class="app" id="app">
@@ -753,6 +781,7 @@ body{margin:0}.app{box-sizing:border-box}
 
   <!-- スロット -->
   <section class="scr" id="scrGacha" aria-label="合格発表">
+    <div class="g-fly" id="gFly"><div class="g-plane" id="gPlane"></div></div>
     <div class="g-h" id="gH">合格発表</div>
     <div class="g-stage">
       <div class="g-env" id="gEnv"><div class="e-back"></div><div class="e-letter"><span>合格通知書在中</span></div><div class="e-front"><span class="e-to">親展</span></div><div class="e-flap"></div><div class="e-seal">合</div></div>
