@@ -376,7 +376,7 @@ const Sound = (() => {
 /* ================= 粒・光の演出 ================= */
 const fxc = $("fx"), fxg = fxc.getContext("2d"); let W = 0, H = 0, DPR = 1, raf = 0, lastT = 0; const PTS = [];
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-function resizeFx() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; fxc.width = W * DPR; fxc.height = H * DPR; fxg.setTransform(DPR, 0, 0, DPR, 0, 0); }
+function resizeFx() { DPR = Math.min(1.5, devicePixelRatio || 1); W = innerWidth; H = innerHeight; fxc.width = W * DPR; fxc.height = H * DPR; fxg.setTransform(DPR, 0, 0, DPR, 0, 0); }
 addEventListener("resize", resizeFx); resizeFx();
 function fxTick(now) {
   const dt = Math.min(.033, (now - lastT) / 1000 || .016); lastT = now; fxg.clearRect(0, 0, W, H);
@@ -384,7 +384,7 @@ function fxTick(now) {
     const p = PTS[i]; p.t += dt; if (p.t >= p.life) { PTS.splice(i, 1); continue; } const k = p.t / p.life;
     if (p.kind === "ring") { fxg.globalCompositeOperation = "lighter"; fxg.globalAlpha = (1 - k) * .9; fxg.strokeStyle = p.c; fxg.lineWidth = p.w * (1 - k) + 1; fxg.beginPath(); fxg.arc(p.x, p.y, Math.max(.5, 8 + (p.r1 - 8) * (1 - Math.pow(1 - k, 3))), 0, 6.283); fxg.stroke(); continue; }
     p.vy += p.gr * dt; p.vx *= .985; p.vy *= .985; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
-    if (p.kind === "spark") { fxg.globalCompositeOperation = "lighter"; fxg.globalAlpha = 1 - k * k; fxg.fillStyle = p.c; const s = Math.max(.3, p.s * .8 * (1 - k * .6)); fxg.beginPath(); fxg.arc(p.x, p.y, s, 0, 6.283); fxg.fill(); fxg.globalAlpha *= .28; fxg.beginPath(); fxg.arc(p.x, p.y, s * 2.1, 0, 6.283); fxg.fill(); }
+    if (p.kind === "spark") { fxg.globalCompositeOperation = "lighter"; fxg.globalAlpha = 1 - k * k; fxg.fillStyle = p.c; const s = Math.max(.3, p.s * .8 * (1 - k * .6)); fxg.beginPath(); fxg.arc(p.x, p.y, s, 0, 6.283); fxg.fill(); if (PTS.length < 140) { fxg.globalAlpha *= .28; fxg.beginPath(); fxg.arc(p.x, p.y, s * 2.1, 0, 6.283); fxg.fill(); } }
     else if (p.kind === "star") { fxg.globalCompositeOperation = "lighter"; fxg.globalAlpha = Math.sin(Math.min(1, k * 1.2) * 3.14); fxg.fillStyle = p.c; fxg.save(); fxg.translate(p.x, p.y); fxg.rotate(p.rot); fxg.beginPath(); for (let a = 0; a < 4; a++) { fxg.lineTo(0, -p.s); fxg.rotate(.785); fxg.lineTo(0, -p.s * .22); fxg.rotate(.785); } fxg.fill(); fxg.restore(); }
     else { fxg.globalCompositeOperation = "source-over"; fxg.globalAlpha = k > .8 ? (1 - k) * 5 : 1; fxg.fillStyle = p.c; fxg.save(); fxg.translate(p.x, p.y); fxg.rotate(p.rot); fxg.scale(1, Math.cos(p.t * p.flip)); fxg.fillRect(-p.s, -p.s * .55, p.s * 2, p.s * 1.1); fxg.restore(); }
   }
@@ -524,9 +524,9 @@ function glow(kind, ms = 1200) { ovGlow.dataset.kind = kind; ovGlow.classList.re
 function party(kind = "gold", at) {
   const p = at || { x: innerWidth / 2, y: innerHeight * .42 }, cols = kind === "rainbow" ? RAINBOW : kind === "gold" ? GOLDS : REDS;
   flash(kind === "rainbow" ? "rgba(255,255,255,.9)" : "rgba(255,201,60,.5)");
-  FX.burst(p.x, p.y, { n: kind === "rainbow" ? 140 : 80, colors: cols, speed: 620, life: 1.1, size: 3.4 });
+  FX.burst(p.x, p.y, { n: kind === "rainbow" ? 90 : 55, colors: cols, speed: 620, life: 1.1, size: 3.4 });
   FX.burst(p.x, p.y, { n: 18, colors: cols, speed: 380, life: 1.2, size: 9, kind: "star", gravity: 200 });
-  FX.ring(p.x, p.y, cols[1], 240, 14); FX.rain(cols, kind === "rainbow" ? 130 : 80); glow(kind, 1600); shake(kind === "rainbow" ? 14 : 8);
+  FX.ring(p.x, p.y, cols[1], 240, 14); FX.rain(cols, kind === "rainbow" ? 80 : 50); glow(kind, 1600); shake(kind === "rainbow" ? 14 : 8);
 }
 async function crtOff(hold) { ovCrt.classList.remove("on"); void ovCrt.offsetWidth; ovCrt.classList.add("on"); await wait(900); if (hold) { blackout.style.transition = "none"; blackout.classList.add("on"); void blackout.offsetWidth; } ovCrt.classList.remove("on"); }
 async function charCut(line, kind = "gold", ms = 1000) {
@@ -581,6 +581,12 @@ async function spin() {
   }
   else if (o.rush === "end") { Sound.rushEnd(); marquee("確変終了", ""); $("cab").classList.remove("rush"); await wait(450); }
   else marquee(yrLabel(L) + (halfOn(L) ? "" : "の1年"), "");
+  const cells = [...document.querySelectorAll(".reel .cell")];
+  cells.forEach((c, i) => { if (o.tiers[i] >= 0) c.className = "cell spin"; });
+  const roll = () => cells.forEach(c => { if (c.classList.contains("spin") && !c.querySelector(".strip")) { c.style.setProperty("--rowh", c.clientHeight + "px"); c.innerHTML = stripHTML(); } });
+  roll();
+  let tick = setInterval(roll, 55); Sound.spinStart(false);
+  const tSpin = performance.now();
   if (yokoku >= 2) {
     $("cab").dataset.edge = yokoku; edge(yokoku >= 4 ? yokoku : 0);
     marquee(yokoku >= 6 ? "！？ 何かが起きる" : yokoku === 5 ? "大チャンス！" : yokoku === 4 ? "チャンス！" : yokoku === 3 ? "いい予感" : "…？", yokoku >= 5 ? "gold" : yokoku >= 3 ? "chance" : "");
@@ -589,12 +595,7 @@ async function spin() {
     const cc = yokoku >= 6 ? 1 : yokoku === 5 ? .6 : yokoku === 4 ? .35 : 0;
     if (L.rng() < cc) await charCut(CHAR[yokoku][Math.floor(L.rng() * 3)], yokoku >= 6 ? "rainbow" : yokoku === 5 ? "gold" : "red", 950);
   }
-  const cells = [...document.querySelectorAll(".reel .cell")];
-  cells.forEach((c, i) => { if (o.tiers[i] >= 0) c.className = "cell spin"; });
-  const roll = () => cells.forEach(c => { if (c.classList.contains("spin") && !c.querySelector(".strip")) { c.style.setProperty("--rowh", c.clientHeight + "px"); c.innerHTML = stripHTML(); } });
-  roll();
-  let tick = setInterval(roll, 55); Sound.spinStart(false);
-  await wait(420);
+  await wait(Math.max(0, 380 - (performance.now() - tSpin)));
   // 高い色ほど後に止める(リーチ)。虹の1/3は一度「+0」で死んだふりをしてから復活する
   const order = L.vals.map((_, i) => i).filter(i => o.tiers[i] >= 0).sort((a, b) => o.tiers[a] - o.tiers[b] || a - b);
   const blackRoll = !U.fast && L.rng() < 1 / 6;   // 暗転は大当たりのときでも6回に1回くらい
@@ -606,7 +607,7 @@ async function spin() {
       $("reels").classList.add("reach"); cells.forEach(x => x.classList.contains("spin") && x.classList.add("slow"));
       await decel(c, highLeft >= 2 ? 1250 : 950); Sound.reachStop();
     } else if (t === 5 && !U.fast) await decel(c, 600);
-    await wait(170);
+    await wait(110);
     if (t === 6 && blackRoll) { c.className = "cell t1 landed hold"; setNum(c, "+" + Math.floor(L.rng() * 3)); Sound.stop(1, k); hidden.push(i); }
     else if (t === 6) { c.className = "cell t6 landed"; setNum(c, "+" + o.gains[i]); floatUp(c, o.gains[i], 6); Sound.stop(6, k); party("rainbow", centerOf(c)); await wait(400); }
     else {
