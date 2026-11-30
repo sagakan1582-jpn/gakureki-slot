@@ -776,33 +776,35 @@ function pickSchool(cands, myH, luck) {
 const G_ORDER = "FEDCBAS";
 function gTap() { if (U.fast) return wait(60); return new Promise(r => $("scrGacha").addEventListener("pointerdown", e => { e.preventDefault(); r(); }, { once: true })); }
 async function gacha({ title, rank, name, sub, fail }) {
-  const sc = $("scrGacha"), cap = $("gCap"), card = $("gCard"), mach = $("gMach"), hd = $("gHandle"), msg = t => $("gMsg").textContent = t;
-  sc.dataset.glow = ""; cap.className = "g-cap"; cap.dataset.r = "F"; card.className = "g-card"; card.innerHTML = ""; hd.style.transform = ""; mach.style.opacity = "";
+  const sc = $("scrGacha"), env = $("gEnv"), card = $("gCard"), msg = t => $("gMsg").textContent = t;
+  const reflow = c => { env.classList.remove("fall", "shake", "wob"); void env.offsetWidth; if (c) env.classList.add(c); };
+  env.className = "g-env"; env.dataset.r = "F"; card.className = "g-card"; card.innerHTML = "";
   $("gH").textContent = title; show("scrGacha"); Sound.drum(.8);
+  await wait(200); reflow("fall"); await wait(500); Sound.stamp(); await wait(250);
   const fi = fail ? 0 : G_ORDER.indexOf(rank), r1 = L.rng() < .5 ? 2 : 1;
   const hints = [Math.min(fi, r1), Math.min(fi, 3), Math.min(fi, 4)];
   let prev = 0;
   for (let i = 0; i < 3; i++) {
-    msg(`ハンドルをタップ！ ${i}/3`); await gTap();
-    hd.style.transform = `rotate(${(i + 1) * 120}deg)`; mach.classList.remove("shake"); void mach.offsetWidth; mach.classList.add("shake");
-    const h = hints[i]; sc.dataset.glow = G_ORDER[h];
-    if (h > prev) { h >= 4 ? Sound.kyuinL() : Sound.kyui(); } else Sound.tap(); Sound.step(i); prev = h;
-    msg(`ハンドルをタップ！ ${i + 1}/3`); await wait(380);
+    msg(`封筒をタップ！ ${i}/3`); await gTap();
+    reflow("shake"); const h = hints[i]; env.dataset.r = G_ORDER[h];
+    if (h > prev) { h >= 4 ? Sound.kyuinL() : Sound.kyui(); const p = centerOf(env); FX.burst(p.x, p.y, { n: 14 + h * 6, colors: h >= 4 ? REDS : GOLDS, speed: 260 }); } else Sound.tap(); Sound.step(i); prev = h;
+    msg(`封筒をタップ！ ${i + 1}/3`); await wait(380);
   }
-  msg(""); cap.dataset.r = G_ORDER[Math.min(fi, 4)]; cap.classList.add("drop"); Sound.stamp(); await wait(750);
+  msg("");
   if (fi >= 5) {
-    cap.classList.add("wob"); msg("……ん！？"); for (let b = 0; b < 3; b++) { Sound.heart(); await wait(420); }
-    if (fi === 6) { Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; cap.dataset.r = "S"; sc.dataset.glow = "S"; Sound.boom(6); party("rainbow", centerOf(cap)); }
-    else { cap.dataset.r = "A"; sc.dataset.glow = "A"; Sound.kyuinL(); flash("rgba(255,201,60,.7)"); party("gold", centerOf(cap)); }
-    await wait(700);
+    reflow("wob"); msg("……ん！？"); for (let b = 0; b < 3; b++) { Sound.heart(); await wait(420); }
+    if (fi === 6) { Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; env.dataset.r = "S"; Sound.boom(6); party("rainbow", centerOf(env)); }
+    else { env.dataset.r = "A"; Sound.kyuinL(); flash("rgba(255,201,60,.7)"); party("gold", centerOf(env)); }
+    await wait(700); reflow("");
   }
-  msg("タップで開封！"); await gTap();
-  cap.classList.add("open"); mach.style.opacity = ".15"; Sound.word(); await wait(200);
+  env.style.opacity = "1"; msg("タップで開封！"); await gTap();
+  env.classList.add("open"); Sound.word(); await wait(750);
+  env.classList.add("gone"); 
   card.dataset.r = fail ? "F" : rank; card.classList.toggle("fail", !!fail);
   card.innerHTML = `<div class="g-rk">${fail ? "×" : rank}</div><div class="g-st">${fail ? "不合格" : "合格"}</div><b>${esc(name)}</b><small>${sub}</small>`;
   card.classList.add("on");
   if (fail) Sound.fail(); else { Sound.stamp(); const p = centerOf(card); if (fi >= 5) party(fi === 6 ? "rainbow" : "gold", p); else FX.burst(p.x, p.y, { n: 30 + fi * 12, colors: fi >= 4 ? REDS : GOLDS, speed: 360 }); if (fi >= 4) Sound.kyuin(fi === 6 ? 6 : 3); }
-  await wait(900); msg("タップで次へ"); await gTap(); Sound.pick(); msg("");
+  await wait(900); msg("タップで次へ"); await gTap(); Sound.pick(); msg(""); env.style.opacity = "";
 }
 async function schoolExam({ title, myH, cands, sortedAll }) {
   // 受験演出: 偏差値表をのぼって止まる
