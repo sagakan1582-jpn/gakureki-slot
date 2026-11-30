@@ -747,6 +747,8 @@ input,textarea,select{-webkit-user-select:text;user-select:text}
 #scrExam{justify-content:center}
 #scrExam .erow{grid-template-columns:max-content 1fr 3.4em}
 #scrExam .erow > span:first-child{white-space:nowrap;min-width:3.2em}
+
+button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 </style>
 
 <div class="app" id="app">
@@ -2089,7 +2091,6 @@ setTimeout(() => { build(); }, 60);
 const zoomed = () => window.visualViewport && visualViewport.scale > 1.01;   // 万一拡大されたら元に戻すピンチだけは許す
 ["gesturestart", "gesturechange", "gestureend"].forEach(t => document.addEventListener(t, e => { if (!zoomed()) e.preventDefault(); }, { passive: false }));
 document.addEventListener("touchmove", e => { if (zoomed()) return; if (e.touches.length > 1 || !e.target.closest(".panel,#zkBody")) e.preventDefault(); }, { passive: false });
-let lastTouch = 0; document.addEventListener("touchend", e => { const n = Date.now(); if (n - lastTouch < 350 && !e.target.closest("input,select,textarea")) e.preventDefault(); lastTouch = n; }, { passive: false });
 document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
 document.addEventListener("focusout", () => setTimeout(() => { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, 60));
 
