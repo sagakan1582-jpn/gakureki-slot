@@ -1744,6 +1744,7 @@ async function flyUp(kind, target, fi) {
   const s2 = Math.min(1, (Hc - 30) / H), A2 = Hc / 2 - y0 - s2 * H / 2;
   Sound.yokoku(4);
   await frames(1500, o => { const t = sstep(o); pl.style.transform = T(lerp(0, A2, t), lerp(1, s2, t), lerp(64, 0, t), 0, 0, lerp(yTop, 0, t)); });
+  if (fi === 6) { Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; Sound.boom(6); party("rainbow"); await wait(500); }
   const tg = pl.querySelector(".tgt");
   if (tg) {
     // 3) 画面が光り、合格した欄が光る
@@ -1763,7 +1764,6 @@ async function gacha({ title, rank, name, sub, fail }) {
   card.className = "g-card"; card.innerHTML = "";
   $("gH").textContent = title; show("scrGacha");
   await flyUp(title.startsWith("大学") ? "u" : title.startsWith("中学") ? "j" : "h", fail ? null : name, fi);
-  if (fi === 6) { Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; Sound.boom(6); }
   card.dataset.r = fail ? "F" : rank; card.classList.toggle("fail", !!fail);
   card.innerHTML = `<div class="g-rk">${fail ? "×" : rank}</div><div class="g-st">${fail ? "不合格" : "合格"}</div><b>${esc(name)}</b><small>${sub}</small>`;
   card.classList.add("on");
