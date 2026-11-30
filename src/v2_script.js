@@ -716,20 +716,24 @@ document.addEventListener("pointerdown", e => { const b = e.target.closest("butt
 $("sndBtn").addEventListener("click", () => { const on = Sound.toggle(); $("sndBtn").style.opacity = on ? 1 : .4; toast(on ? "音オン" : "音オフ"); });
 
 // 分かれ道: カードを選んで、下のボタンで決める(連打で勝手に決まらない)
-function fork(h, say, opts, quote) {
+const FK_IC = t => /塾/.test(t) && !/行かない/.test(t) ? "📚" : /行かない/.test(t) ? "⚽" : /中学受験/.test(t) ? "✏️" : /公立中/.test(t) ? "🏫" : /文系/.test(t) ? "📖" : /理系/.test(t) ? "🔬" : /内部/.test(t) ? "🏛️" : /外部/.test(t) ? "🚪" : /国立大附属/.test(t) ? "🎓" : /私立/.test(t) ? "🏰" : /公立/.test(t) ? "🏫" : /国公立/.test(t) ? "⚖️" : "⭐";
+function fork(h, say, opts, quote, chip) {
   return new Promise(res => {
-    $("forkH").innerHTML = h; $("forkSay").innerHTML = (quote ? `<span class="fork-q">「${quote}」</span>` : "") + say;
-    let sel = null;
-    $("forkChoices").innerHTML = opts.map((o, i) => `<button class="choice${o.hot ? " hot" : ""}" type="button" data-i="${i}">${o.tag ? `<em class="ctag">${esc(o.tag)}</em>` : ""}<b>${esc(o.t)}</b><span>${esc(o.d)}</span></button>`).join("")
-      + `<button class="btn-go" type="button" id="forkGo" disabled>どれかを選んでください</button>`;
-    const go = $("forkGo");
-    [...$("forkChoices").querySelectorAll(".choice")].forEach(b => b.addEventListener("click", () => {
-      sel = +b.dataset.i; $("forkChoices").querySelectorAll(".choice").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
-      go.disabled = false; go.textContent = `「${opts[sel].t}」で決める`; go.classList.remove("ready"); void go.offsetWidth; go.classList.add("ready"); Sound.tap();
+    $("forkH").innerHTML = h; $("forkQ").textContent = quote ? `「${quote}」` : ""; $("forkSay").innerHTML = say;
+    $("forkChip").textContent = chip || ""; $("forkWho").textContent = quote ? "🧑‍🏫" : "🤔";
+    let sel = Math.max(0, opts.findIndex(o => o.hot));
+    const fc = $("forkChoices"); fc.style.cssText = `--n:${Math.min(3, opts.length)}`;
+    fc.innerHTML = opts.map((o, i) => `<button class="choice${o.hot ? " hot" : ""}" type="button" data-i="${i}" aria-pressed="${i === sel}">${o.tag ? `<em class="ctag">${esc(o.tag)}</em>` : ""}<em class="c-sel">選択中</em><i class="c-ic" aria-hidden="true">${o.ic || FK_IC(o.t)}</i><div class="c-body"><b>${esc(o.t)}</b><span>${esc(o.d)}</span></div></button>`).join("");
+    const old = $("forkGo"), go = old.cloneNode(false); old.replaceWith(go);
+    const label = () => { go.textContent = opts[sel].t; };
+    label(); go.disabled = true; setTimeout(() => go.disabled = false, 500);   // 出た直後の連打で勝手に決まらない
+    [...fc.querySelectorAll(".choice")].forEach(b => b.addEventListener("click", () => {
+      sel = +b.dataset.i; fc.querySelectorAll(".choice").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      label(); go.classList.remove("ready"); void go.offsetWidth; go.classList.add("ready"); Sound.tap();
     }));
-    go.addEventListener("click", () => { if (sel == null) return; Sound.pick(); const p = centerOf(go); FX.burst(p.x, p.y, { n: 40, colors: GOLDS, speed: 360 }); res(opts[sel].v); });
+    go.addEventListener("click", () => { if (go.disabled) return; go.disabled = true; Sound.pick(); const p = centerOf(go); FX.burst(p.x, p.y, { n: 40, colors: GOLDS, speed: 360 }); res(opts[sel].v); });
     show("scrFork");
-    setTimeout(() => { Sound.forkIn(); flash("rgba(255,201,60,.35)"); glow("gold", 1000); FX.rain(GOLDS, 30, "star"); if (opts.some(o => o.hot)) { const h = $("forkChoices").querySelector(".hot"); const p = centerOf(h); FX.burst(p.x, p.y, { n: 30, colors: GOLDS, speed: 300 }); } }, 150);
+    setTimeout(() => { Sound.forkIn(); flash("rgba(255,201,60,.35)"); glow("gold", 1000); FX.rain(GOLDS, 30, "star"); if (opts.some(o => o.hot)) { const h = fc.querySelector(".hot"); const p = centerOf(h); FX.burst(p.x, p.y, { n: 30, colors: GOLDS, speed: 300 }); } }, 150);
   });
 }
 
@@ -742,7 +746,7 @@ async function jukuStage() {
   if (!invited) { L.juku = "none"; await sadSplash("入塾テスト不合格", `大手進学塾は上位${JUKU_LINE * 100}%から　小3の終わりは上位${(f * 100).toFixed(0)}%`); $("yrSchool").textContent = "地元の公立小学校"; marquee("塾には行かずに過ごす"); show("scrSlot"); paintHud(); return; }
   const h = invited ? "進学塾から<br>誘いが来た" : "塾、どうする？";
   const say = `小3の終わりで学年の上位 <b>${(f * 100).toFixed(0)}%</b>（${rankOf(f)}）。${invited ? "" : `大手進学塾の入塾テストは上位${JUKU_LINE * 100}%以内が目安。`}`;
-  L.juku = await fork(h, say, opts, invited ? "うちの選抜クラスで、上を目指してみないか" : "");
+  L.juku = await fork(h, say, opts, invited ? "うちの選抜クラスで、上を目指してみないか" : "", `同学年の上位${(f * 100).toFixed(0)}%`);
   if (L.juku === "big") { await stageSplash(`${JUKU.big.n}に入塾`, "選抜クラス"); }
   $("yrSchool").textContent = "地元の公立小学校" + (L.juku === "big" ? `・${JUKU.big.n}` : "");
   marquee(L.juku === "big" ? `${JUKU.big.n}に通い始めた` : "塾には行かずに過ごす"); show("scrSlot"); paintHud();
@@ -1090,27 +1094,29 @@ function finish(dest, di, q, z) {
   const kind = dest.k === "n" ? "国公立" : dest.k === "p" ? "私立" : "";
   const hTag = dest.univ ? `偏差値 ${(dest.h + (L.track === "ri" ? 5 : 0)).toFixed(1)}${dest.hEst ? "（推定）" : ""}` : "";
   const sl = s => s ? `${esc(s.n)} <span>（${typeLabel(s.pref, s)}・偏差値${s.h}）</span>` : "";
+  const uu = dest.univ && UNIV_L.find(u => u.n === dest.n), rkL = uu ? uRank(uu) : "F";
+  const nS = L.subj.length, R = 74, cx = 90, cy = 88;
+  const pt = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / nS; return [(cx + r * Math.cos(a)).toFixed(1), (cy + r * Math.sin(a)).toFixed(1)]; };
+  const ring = k => L.subj.map((_, i) => pt(i, R * k).join(",")).join(" ");
+  const radar = `<svg class="rc-radar" viewBox="0 0 180 176" aria-hidden="true">${[1, .75, .5, .25].map(k => `<polygon points="${ring(k)}" class="rc-grid"/>`).join("")}${L.subj.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, R)[0]}" y2="${pt(i, R)[1]}" class="rc-grid"/>`).join("")}<polygon class="rc-poly" points="${L.subj.map((_, i) => pt(i, R * Math.max(.06, Math.min(1, L.vals[i] / 100))).join(",")).join(" ")}"/>${L.subj.map((s, i) => { const [x, y] = pt(i, R + 11); return `<text x="${x}" y="${y}" class="rc-ax">${s}</text>`; }).join("")}</svg>`;
+  const row = (tag, s, fb, note) => `<div class="rc-row"><em>${tag}</em><b>${s ? esc(s.n) : fb}</b><span>${s ? `偏差値${s.h}` : note || ""}</span></div>`;
+  $("card").className = "card rc";
   $("card").innerHTML = `
-    <div class="kick"><span>${L.hard ? '<b class="hard-tag">ハード</b> ・ ' : ""}${lives}回目の人生 ・ ${esc(L.name)} ・ ${esc(L.pref)} ・ ${L.track === "bun" ? "文系" : "理系"}</span></div>
-    <div class="stamp" id="stamp">${!dest.univ ? "進路<br>決定" : L.fell ? "併願<br>合格" : "合格"}</div>
-    <div class="dest">${esc(dest.n)}<small>${[kind, hTag].filter(Boolean).join(" ・ ")}</small></div>
-    <div><span class="title-badge">${esc(title)}</span></div>
-    <div class="rare"><span class="lbl">${esc(L.pref)}の同い年の</span><span class="big">${fmt(one)}</span><span class="lbl">人に1人の進路</span><span class="lbl" style="color:#5d6577;font-weight:500">（${(dest.pp * 100).toFixed(dest.pp < 0.01 ? 3 : 1)}%）</span></div>
-    <div class="path">
-      <div><b>中学</b> ${L.jh ? sl(L.jh) : `地元の公立中学校${L.jhTook ? " <span>（中学受験は不合格）</span>" : ""}`}</div>
-      <div><b>高校</b> ${sl(L.hs)}</div>
-      <div><b>進路</b> ${esc(dest.n)}</div>
+    <div class="rc-ban">
+      <div class="rc-brush"></div>
+      <div class="rc-top"><span class="rc-logo">学歴スロット</span><span class="rc-life">${L.hard ? "ハード ・ " : ""}${lives}回目の人生</span></div>
+      <div class="rc-hero"><div class="rc-crest" data-r="${rkL}"><i>${rkL}</i></div>
+        <div class="rc-tt"><div class="rc-title">${esc(title)}</div><div class="rc-who">${esc(L.name)}<em>${L.track === "bun" ? "文系" : "理系"}</em><em>${esc(L.pref)}</em></div></div></div>
+      <div class="stamp" id="stamp">${!dest.univ ? "進路<br>決定" : L.fell ? "併願<br>合格" : "合格"}</div>
     </div>
-    <div class="facts">
-      <div class="fact"><span class="k">全国の同学年偏差値</span><span class="v">${z.toFixed(1)}</span></div>
-      <div class="fact"><span class="k">同学年の上位</span><span class="v">${(q * 100).toFixed(q < 0.01 ? 2 : 1)}%</span></div>
-      <div class="fact"><span class="k">${dest.univ ? "学部在籍者" : "この進路の割合"}</span><span class="v">${dest.univ ? fmt(dest.ug) + "人" : (dest.pp * 100).toFixed(1) + "%"}</span></div>
-    </div>
-    <div class="subj">${L.subj.map((s, i) => { const [, g, c] = gradeOf(L.vals[i]); return `<div><div class="s">${s}</div><div class="g" style="color:${c}">${g}</div><div class="n">${L.vals[i]}</div></div>`; }).join("")}</div>
-    <div><div class="tiny" style="color:#5d6577;margin-bottom:3px">18回のいちばん良い色</div><div class="hist">${L.lamps.map(t => `<i data-t="${t}"></i>`).join("")}</div></div>
-    ${above ? `<div class="near">あと上位 ${(need * 100).toFixed(need < 0.01 ? 2 : 1)}% で <b>${esc(above.n)}</b> だった</div>` : ""}
-    <div class="pipsRow"><span class="tiny">内部設定</span><span class="pips" id="pips">${[1,2,3,4,5,6].map(i => `<i data-on="${i <= L.talent + 1 ? 1 : 0}">${i}</i>`).join("")}</span><b class="pipN" id="pipN">設定${L.talent + 1}</b></div>
-    <div class="meta"><span>${T}型</span><span>金 ${L.gold}・覚醒 ${L.rainbow}</span></div>`;
+    <div class="rc-dest">${esc(dest.n)}<small>${[kind, hTag].filter(Boolean).join(" ・ ")}</small></div>
+    <div class="rc-nums"><div><span>同学年偏差値</span><b>${z.toFixed(1)}</b></div><div><span>${esc(L.pref)}の同い年で</span><b>${fmt(one)}<small>人に1人</small></b></div></div>
+    <div class="rc-mid">${radar}<div class="rc-tbl">${L.subj.map((s, i) => { const [, g, c] = gradeOf(L.vals[i]); return `<div><span>${s}</span><b style="color:${c}">${g}</b><i>${L.vals[i]}</i></div>`; }).join("")}</div></div>
+    <div class="rc-path">${row("中学", L.jh, `地元の公立中学校`, L.jhTook ? "中受は不合格" : "")}${row("高校", L.hs, "—")}<div class="rc-row"><em>${dest.univ ? "大学" : "進路"}</em><b>${esc(dest.n)}</b><span>${dest.univ ? hTag.replace("偏差値 ", "偏差値") : ""}</span></div></div>
+    <div class="rc-sum"><span class="rc-k">18回の通算</span><b>${L.gold}</b><span>金</span><b>${L.rainbow}</b><span>覚醒</span><b>${(q * 100).toFixed(q < 0.01 ? 2 : 1)}<small>%</small></b><span>上位</span></div>
+    <div class="hist rc-hist">${L.lamps.map(t => `<i data-t="${t}"></i>`).join("")}</div>
+    <div class="rc-foot"><span class="rc-k">素質</span><span class="pips" id="pips">${[1,2,3,4,5,6].map(i => `<i data-on="${i <= L.talent + 1 ? 1 : 0}">${i}</i>`).join("")}</span><b class="pipN" id="pipN">設定${L.talent + 1}</b><span class="rc-type">成長の型 <b>${T}</b></span></div>`;
+  $("cardAfter").innerHTML = above ? (need < 0.00005 ? `あとほんの少しで ${esc(above.n)} だった` : `あと上位 ${(need * 100).toFixed(need < 0.01 ? 2 : 1)}% で ${esc(above.n)} だった`) : "";
   show("scrResult");
   U.result = `学歴スロット ${lives}回目の人生（${L.pref}）：${L.jh ? L.jh.n + "→" : ""}${L.hs ? L.hs.n + "→" : ""}${dest.n}（同い年の約${fmt(one)}人に1人）／称号「${title}」`;
   // 合格した大学の偏差値で結果画面の基調色を変える(虹67〜・金62〜・赤57〜・緑52〜・青46〜・灰それ以外)
