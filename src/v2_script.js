@@ -416,6 +416,8 @@ function fit() {
   const a = $("app"), scr = document.querySelector(".scr.on"); if (!a || !scr) return;
   a.style.zoom = ""; const need = scr.offsetHeight + 24, z = Math.min(1, innerHeight / need);
   if (z < .995) a.style.zoom = Math.max(.6, z).toFixed(3);
+  // iPhoneは16px未満の入力欄に触れると勝手に拡大するので、縮小ぶん文字を大きくして防ぐ
+  const zz = parseFloat(a.style.zoom) || 1; document.querySelectorAll("input,select,textarea").forEach(el => el.style.fontSize = Math.ceil(16 / zz + .5) + "px");
 }
 addEventListener("resize", () => fit());
 let L = null, U = { busy: false, fast: false };
@@ -1203,7 +1205,9 @@ $("sndBtn").style.opacity = Sound.on ? 1 : .4;
 setTimeout(() => { build(); }, 60);
 
 /* ---- 拡大・ピンチ・ダブルタップズームを止めて画面を固定 ---- */
-["gesturestart", "gesturechange", "gestureend"].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
-document.addEventListener("touchmove", e => { if (e.touches.length > 1 || !e.target.closest(".panel,#zkBody")) e.preventDefault(); }, { passive: false });
+const zoomed = () => window.visualViewport && visualViewport.scale > 1.01;   // 万一拡大されたら元に戻すピンチだけは許す
+["gesturestart", "gesturechange", "gestureend"].forEach(t => document.addEventListener(t, e => { if (!zoomed()) e.preventDefault(); }, { passive: false }));
+document.addEventListener("touchmove", e => { if (zoomed()) return; if (e.touches.length > 1 || !e.target.closest(".panel,#zkBody")) e.preventDefault(); }, { passive: false });
 let lastTouch = 0; document.addEventListener("touchend", e => { const n = Date.now(); if (n - lastTouch < 350 && !e.target.closest("input,select,textarea")) e.preventDefault(); lastTouch = n; }, { passive: false });
 document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
+document.addEventListener("focusout", () => setTimeout(() => { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, 60));
