@@ -321,6 +321,10 @@ const Sound = (() => {
     reachStart(big) { api.spinStart(true); tone(big ? 180 : 240, big ? 1.2 : .9, "sawtooth", .045, 0, big ? 1800 : 1200, .1); },
     reachStop() { api.spinStop(); },
     cut() { api.spinStop(); api.bgmDuck(true); tone(800, .35, "square", .08, 0, 40); noise(.12, .2, 0, 1500); },  // プツン
+    // 低レアの着地: F〜Dは「てててん」と3音で下がる、Cは控えめに3音で上がる(キュインは鳴らさない)
+    lowLand(fi) { thump(0, .35); noise(.18, .12, 0, 2500, 300); const f = fi >= 3 ? [C, C * 1.26, C * 1.5] : fi === 2 ? [C * 1.5, C * 1.26, C] : [C * 1.26, C, C * .75];
+      f.forEach((x, i) => tone(x, i === 2 ? .55 : .1, "square", .045, .12 + i * .13)); },
+    whoosh() { noise(.9, .18, 0, 6000, 400, 2500); },
     boom(tier = 6) {
       noise(1.4, .7, 0, 3000, 120); tone(90, 1, "sine", .6, 0, 30); noise(.6, .35, .08, 9000, 2000, 3000); thump(.02, .6);
       setTimeout(() => { tier >= 6 ? api.rainbow() : tier === 5 ? api.gold() : api.stop(4); api.bgmDuck(false); }, 260);
@@ -827,10 +831,10 @@ async function flyUp(kind, target, fi) {
     tg.classList.add("hit"); flash(`rgba(${G_RGB[G_ORDER[Math.min(fi, 5)]]},.55)`); for (let b = 0; b < 3 && !gSkip; b++) { Sound.heart(); await wait(330 - b * 50); }
     // 4) 加速しながら欄へ突っ込み、奥まで抜ける
     const oy = tg.offsetTop + tg.offsetHeight / 2, P0 = y0 + A2 + s2 * oy, SE = 90;
-    fi >= 4 ? Sound.kyuinL(.07, 1.2) : Sound.kyui();
+    fi >= 4 ? Sound.kyuinL(.07, 1.2) : Sound.whoosh();
     await frames(1250, o => { const e = o * o * o, sc2 = s2 * Math.pow(SE / s2, e), P = lerp(P0, Hc / 2, sstep(Math.min(1, o * 1.6)));
       pl.style.transform = T(P - y0 - sc2 * oy, sc2, 0, 0, 0, 0); });
-    flash(`rgba(${G_RGB[G_ORDER[Math.min(fi, 5)]]},1)`); Sound.boom(Math.max(3, fi));
+    flash(`rgba(${G_RGB[G_ORDER[Math.min(fi, 5)]]},1)`); fi >= 4 ? Sound.boom(fi) : Sound.lowLand(fi);
   } else { Sound.lose(); await wait(700); }
   fly.classList.remove("on"); sc.classList.remove("flying"); await wait(300); pl.style.transform = "";
 }
@@ -1146,10 +1150,9 @@ function finish(dest, di, q, z) {
   $("scrResult").dataset.rk = rk; $("app").dataset.tint = "";
   const rar = rk === "rainbow" ? 2 : rk === "gold" ? 1 : 0;
   [...$("card").children].forEach((el, i) => el.style.setProperty("--i", i)); $("cardAfter").style.setProperty("--i", $("card").children.length); $("card").classList.remove("in"); void $("card").offsetWidth; $("card").classList.add("in"); Sound.cardIn(rar);
-  setTimeout(() => { $("stamp").classList.add("on"); const p = centerOf($("stamp")); if (rar) party(rar === 2 ? "rainbow" : "gold", p); else { Sound.stamp(); FX.burst(p.x, p.y, { n: 30, colors: REDS, speed: 300 }); } }, 2150);
-  for (let i = 1; i < $("card").children.length; i++) setTimeout(() => Sound.step(i), 450 + i * 160);
+  setTimeout(() => { $("stamp").classList.add("on"); const p = centerOf($("stamp")); if (rar) party(rar === 2 ? "rainbow" : "gold", p); else { Sound.stamp(); FX.burst(p.x, p.y, { n: 30, colors: REDS, speed: 300 }); } }, 950);
   const pips = [...$("card").querySelectorAll("#pips i")], n = L.talent + 1;
-  pips.forEach((el, i) => setTimeout(() => { if (i < n) { el.classList.add("lit"); Sound.pip(i, i === n - 1, n >= 5); if (i === n - 1) { const p = centerOf(el); FX.burst(p.x, p.y, { n: n >= 5 ? 50 : 20, colors: n >= 6 ? RAINBOW : GOLDS, speed: 300 }); $("pipN").classList.add("on"); } } }, 2700 + i * 260));
+  pips.forEach((el, i) => setTimeout(() => { if (i < n) { el.classList.add("lit"); Sound.pip(i, i === n - 1, n >= 5); if (i === n - 1) { const p = centerOf(el); FX.burst(p.x, p.y, { n: n >= 5 ? 50 : 20, colors: n >= 6 ? RAINBOW : GOLDS, speed: 300 }); $("pipN").classList.add("on"); } } }, 1500 + i * 220));
 }
 
 /* ---- 図鑑 ---- */
