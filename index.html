@@ -979,6 +979,12 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 #scrFork #forkChoices{flex:1 1 auto;grid-auto-rows:1fr}
 #forkChoices .choice{min-height:clamp(230px,62vw,280px)}
 #forkChoices .choice .c-ic{margin-top:auto!important;margin-bottom:auto!important;font-size:clamp(56px,17vw,84px)!important}
+
+/* 選択肢カード: 文字を上、アイコンを下に */
+#forkChoices .choice{justify-content:flex-start}
+#forkChoices .choice .c-body{order:-1;margin-top:0!important;padding-top:38px;background:linear-gradient(0deg,transparent,rgba(0,0,0,.45) 30%)}
+#scrFork .fork-h{word-break:keep-all;overflow-wrap:anywhere}
+#forkChoices .choice .c-ic{position:static!important;display:block;text-align:center}
 </style>
 
 <div class="app" id="app">
