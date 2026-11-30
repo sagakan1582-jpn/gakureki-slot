@@ -1731,29 +1731,31 @@ async function flyUp(kind, target, fi) {
   sc.classList.add("flying"); fly.classList.add("on");
   const H = pl.scrollHeight, Hc = fly.clientHeight, y0 = pl.offsetTop, from = -(H - 260), yTop = 40;
   const T = (a, s2, rx, rz, tx, b) => `translateY(${a}px) scale(${s2}) rotateX(${rx}deg) rotateZ(${rz}deg) translateX(${tx}px) translateY(${b}px)`;
-  // 1) 駆け上がり: 揺れはそのまま、速度は全体で1本のなめらかな曲線
+  const lerp = (a, b, t) => a + (b - a) * t, sstep = t => t * t * t * (t * (t * 6 - 15) + 10);   // smootherstep(速度も連続)
   const ez = o => o < .5 ? 4 * o * o * o : 1 - Math.pow(-2 * o + 2, 3) / 2, sw = L.rng() < .5 ? 1 : -1;
-  const cam = [[0, 74, -14, -50, 1.0], [.18, 60, 12, 40, 1.08], [.38, 70, -10, -30, 1.0], [.58, 54, 14, 45, 1.12], [.76, 66, -6, -15, 1.04], [.9, 62, 3, 0, 1.0], [1, 60, 0, 0, 1.0]];
-  const d1 = 3000 + Math.min(1400, pick.length * 25);
-  const a1 = pl.animate(cam.map(([o, rx, rz, tx, s2]) => ({ offset: o, transform: T(0, s2, rx, rz * sw, tx * sw, from + (yTop - from) * ez(o)) })), { duration: d1, fill: "forwards", easing: "linear" });
+  const frames = (dur, fn) => new Promise(res => { const t0 = performance.now(); const f = now => { const o = Math.min(1, (now - t0) / dur); fn(o); o < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
+  // 1) 駆け上がり: 揺れは始めと終わりで0になる包絡線つきの正弦波で、全部なめらかに
+  const d1 = 3200 + Math.min(1400, pick.length * 25);
   Sound.drum(d1 / 1000 * .8); let k = 0; const tick = setInterval(() => Sound.step(k++ % 8), 140);
-  await a1.finished; clearInterval(tick);
-  // 2) 頂上でカメラが上を向き、表全体を真上から見下ろす
-  const tg0 = pl.querySelector(".tgt"), cy = tg0 ? Math.min(H - (Hc * .9), Math.max(Hc * .9, tg0.offsetTop)) : H / 2;
-  const s2 = Math.max(.5, Math.min(1, (Hc - 40) / H)), A2 = Hc / 2 - y0 - s2 * (s2 * H <= Hc ? H / 2 : cy);
-  const a2 = pl.animate([{ transform: T(0, 1, 60, 0, 0, yTop) }, { transform: T(A2, s2, 0, 0, 0, 0) }], { duration: 1300, easing: "cubic-bezier(.45,0,.2,1)", fill: "forwards" });
-  Sound.yokoku(4); await a2.finished; a1.cancel();
+  await frames(d1, o => { const env = Math.sin(Math.PI * o), y = lerp(from, yTop, ez(o));
+    pl.style.transform = T(0, 1 + .07 * env, 64 + 9 * Math.sin(2 * Math.PI * 1.2 * o) * env, 13 * Math.sin(2 * Math.PI * 1.1 * o + .6) * env * sw, 42 * Math.sin(2 * Math.PI * .9 * o + 1.2) * env * sw, y); });
+  clearInterval(tick);
+  // 2) 真上へ上昇して表全体を見下ろす
+  const s2 = Math.min(1, (Hc - 30) / H), A2 = Hc / 2 - y0 - s2 * H / 2;
+  Sound.yokoku(4);
+  await frames(1500, o => { const t = sstep(o); pl.style.transform = T(lerp(0, A2, t), lerp(1, s2, t), lerp(64, 0, t), 0, 0, lerp(yTop, 0, t)); });
   const tg = pl.querySelector(".tgt");
   if (tg) {
-    tg.classList.add("hit"); $("gMsg").textContent = ""; for (let b = 0; b < 3; b++) { Sound.heart(); await wait(380 - b * 60); }
-    // 3) 決まった学校の欄へダイブ
-    const fr = fly.getBoundingClientRect(), tr = tg.getBoundingClientRect(), base = fr.top + y0;
-    const oy = ((tr.top + tr.height / 2) - base - A2) / s2, S3 = 2.8, A3 = Hc / 2 - y0 - S3 * oy;
-    const a3 = pl.animate([{ transform: T(A2, s2, 0, 0, 0, 0) }, { transform: T(Hc / 2 - y0 - 1.4 * oy, 1.4, 0, 0, 30, 0), offset: .5 }, { transform: T(A3, S3, 0, 0, 70, 0) }], { duration: 1100, easing: "cubic-bezier(.6,0,.4,1)", fill: "forwards" });
-    fi >= 4 ? Sound.kyuinL() : Sound.kyui(); await a3.finished; a2.cancel();
-    flash(`rgba(${G_RGB[G_ORDER[Math.min(fi, 5)]]},.95)`);
+    // 3) 画面が光り、合格した欄が光る
+    tg.classList.add("hit"); flash(`rgba(${G_RGB[G_ORDER[Math.min(fi, 5)]]},.55)`); for (let b = 0; b < 3; b++) { Sound.heart(); await wait(330 - b * 50); }
+    // 4) 加速しながら欄へ突っ込み、奥まで抜ける
+    const oy = tg.offsetTop + tg.offsetHeight / 2, P0 = y0 + A2 + s2 * oy, SE = 90;
+    fi >= 4 ? Sound.kyuinL(.07, 1.2) : Sound.kyui();
+    await frames(1250, o => { const e = o * o * o, sc2 = s2 * Math.pow(SE / s2, e), P = lerp(P0, Hc / 2, sstep(Math.min(1, o * 1.6)));
+      pl.style.transform = T(P - y0 - sc2 * oy, sc2, 0, 0, 0, 0); });
+    flash(`rgba(${G_RGB[G_ORDER[Math.min(fi, 5)]]},1)`); Sound.boom(Math.max(3, fi));
   } else { Sound.lose(); await wait(700); }
-  fly.classList.remove("on"); sc.classList.remove("flying"); await wait(300); pl.getAnimations().forEach(a => a.cancel());
+  fly.classList.remove("on"); sc.classList.remove("flying"); await wait(300); pl.style.transform = "";
 }
 async function gacha({ title, rank, name, sub, fail }) {
   const sc = $("scrGacha"), card = $("gCard"), msg = t => $("gMsg").textContent = t;
