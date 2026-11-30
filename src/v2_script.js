@@ -579,13 +579,13 @@ async function spin() {
   const yearEnd = !halfOn(L) || L.half === 1;
   const yokoku = yokokuOf(o, L.rng()); U.noskip = o.best >= 5 || o.bloom || o.rush === "in";
   if (o.awake) { Sound.kakuhen(false); party("gold"); await word("独学覚醒", "rainbow", 1500, "塾に行かずに、自分で勉強に火がついた（小6まで伸びが1.2倍）"); $("yrSchool").textContent = "地元の公立小学校・独学で覚醒"; }
-  if (o.rush === "in") { $("cab").classList.add("rush"); Sound.rushIn(); party("rainbow"); await word("確変突入！", "rainbow", 1400, "継続率60%　金と虹が出やすくなる"); marquee("確変 1回目　継続率60%", "rush"); }
-  else if (o.rush === "keep") { Sound.rushKeep(); await word("確変継続", "rainbow", 800, `確変 ${L.rush}回目`); marquee(`確変 ${L.rush}回目　継続率60%`, "rush"); }
+  if (o.rush === "in") { $("cab").classList.add("rush"); Sound.rushIn(); party("rainbow"); await word("確変突入！", "rush", 1400, "継続率60%　金と虹が出やすくなる"); marquee("確変 1回目　継続率60%", "rush"); }
+  else if (o.rush === "keep") { Sound.rushKeep(); await word("確変継続", "rush", 800, `確変 ${L.rush}回目`); marquee(`確変 ${L.rush}回目　継続率60%`, "rush"); }
   else if (o.rush === "revive") {   // 終わったと見せて、暗転から復活
     U.noskip = true; Sound.rushEnd(); marquee("確変終了", ""); $("cab").classList.remove("rush"); $("app").dataset.tint = ""; await sleep(1000);
     Sound.cut(); await crtOff(true); await sleep(1300); blackout.classList.remove("on"); blackout.style.transition = "";
     Sound.boom(6); party("rainbow"); $("cab").classList.add("rush"); $("app").dataset.tint = "rainbow"; Sound.rushIn();
-    await word("確変復活！", "rainbow", 1400, `確変 ${L.rush}回目　まだ終わらない`); marquee(`確変 ${L.rush}回目　継続率60%`, "rush");
+    await word("確変復活！", "rush", 1400, `確変 ${L.rush}回目　まだ終わらない`); marquee(`確変 ${L.rush}回目　継続率60%`, "rush");
   }
   else if (o.rush === "end") { Sound.rushEnd(); marquee("確変終了", ""); $("cab").classList.remove("rush"); await wait(450); }
   else marquee(yrLabel(L) + (halfOn(L) ? "" : "の1年"), "");
