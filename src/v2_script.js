@@ -1187,7 +1187,7 @@ function zkPaint() {
 }
 async function zkOpen() { $("zkPanel").querySelector("h2").textContent = form.hard ? "🔥 ハード図鑑" : "図鑑"; await schoolsReady; const sel = $("zkPref"); if (!sel.options.length) sel.innerHTML = PREFS.map(p => `<option>${p}</option>`).join(""); sel.value = (L && L.pref) || form.pref; zkTab = "u"; zkPaint(); $("zkOv").classList.add("on"); }
 $("zkBtn").addEventListener("click", zkOpen);
-document.querySelectorAll("[data-mode-btn]").forEach(b => b.addEventListener("click", () => { form.mode = b.dataset.modeBtn; store.set("mode", form.mode); paintTitle(); toast(form.mode === "hard" ? "ハード：合格できる割合が現実と同じ" : form.mode === "easy" ? "イージー：理三に合格できる確率 約0.1%" : "ノーマル：素質4以上が30%"); }));
+document.querySelectorAll("[data-mode-btn]").forEach(b => b.addEventListener("click", () => { form.mode = b.dataset.modeBtn; store.set("mode", form.mode); paintTitle(); toast(form.mode === "hard" ? "ハード：合格できる割合が現実と同じ" : form.mode === "easy" ? "イージー：理三に合格できる確率 約0.1%" : "ノーマル"); }));
 $("zkClose").addEventListener("click", () => $("zkOv").classList.remove("on"));
 $("zkOv").addEventListener("click", e => { if (e.target.id === "zkOv") $("zkOv").classList.remove("on"); });
 document.querySelectorAll("[data-zt]").forEach(b => b.addEventListener("click", () => { zkTab = b.dataset.zt; zkPaint(); }));
@@ -1224,8 +1224,8 @@ function openSheet() {
   <h3>スロットの色と伸び</h3>
   <div class="tw"><table><tr><th>色</th><th class="r">伸び</th><th class="r">基本の出やすさ</th></tr>
   ${TIER_NAME.map((n, i) => `<tr><td><i class="sw" style="background:${TIER_COL[i]}"></i>${n}</td><td class="r">${i === 0 ? "0" : `+${LO[i]}〜${HI[i]}`}</td><td class="r">${TIER_W[i]}%</td></tr>`).join("")}</table></div>
-  <p>設定は東京の場合、設定4でMARCH、設定5で早慶・旧帝、設定6で東大・京大がだいたい真ん中に来るように合わせています。大学進学率が低い県ほど伸びにくく（東京1.00〜いちばん低い県0.86倍）、同じ設定でも地方のほうが難しくなります。東京大学は科類別に分け、偏差値は東大全体の値から各科類の難しさの差を足し引きした推定、在籍者は前期定員の比で按分しています。</p>
-  <p>小学校は1年に1回、中学・高校は前期・後期の年2回（各6回、計18回）回します。中高の1回あたりの伸びは小学校の0.55倍です。素質（設定1〜6、割合 ノーマルは22/26/22/17/10/3%（4以上30%）、ハードモードは現実想定の26.8/31/25/11/5/1.2%。進路の順位はハードの割合の同学年の中で決まります）は画面には出ず、上の色の出やすさと数字の上がり幅（設定1で0.85倍〜設定6で1.28倍）の両方に効きます。確変、得意・苦手、学年、通う学校でも上の色の出やすさが変わります。70点・85点を超えると伸びにくくなります。</p>
+  <p>大学進学率が低い県ほど伸びにくく（東京1.00〜いちばん低い県0.86倍）、地方のほうが難しくなります。東京大学は科類別に分け、偏差値は東大全体の値から各科類の難しさの差を足し引きした推定、在籍者は前期定員の比で按分しています。</p>
+  <p>小学校は1年に1回、中学・高校は前期・後期の年2回（各6回、計18回）回します。中高の1回あたりの伸びは小学校の0.55倍です。確変、得意・苦手、学年、通う学校で上の色の出やすさが変わります。70点・85点を超えると伸びにくくなります。</p>
   <h3>都道府県の数字</h3>
   <div class="tw"><table><tr><th>都道府県</th><th class="r">中受率</th><th class="r">大学</th><th class="r">短大</th><th class="r">専門</th><th class="r">中学数</th><th class="r">高校数</th></tr>${prefRows}</table></div>
   <p class="tiny" style="color:#5d6577">中受率＝（国立中＋私立中＋中等教育学校前期課程の1年生＋公立併設型中高一貫校の1学年定員）÷（中学校＋中等教育学校前期課程の1年生）。併設型の定員は各教育委員会の募集要項から集計しました（令和7年度の値がわかる学校はその値）。進学率は高校所在地別の現役進学率（令和7年3月卒）。中学数・高校数はゲームに入っている偏差値つきの学校数です。</p>
