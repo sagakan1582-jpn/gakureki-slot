@@ -802,7 +802,12 @@ async function flyUp(kind, target, fi) {
   const s2 = Math.min(1, (Hc - 30) / H), A2 = Hc / 2 - y0 - s2 * H / 2;
   Sound.yokoku(4);
   await frames(1500, o => { const t = sstep(o); pl.style.transform = T(lerp(0, A2, t), lerp(1, s2, t), lerp(64, 0, t), 0, 0, lerp(yTop, 0, t)); });
-  if (fi === 6) { Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; Sound.boom(6); party("rainbow"); await wait(500); }
+  if (fi === 6) {
+    // 俯瞰を映したままゆっくり暗転 → 闇で溜め → 虹爆発で復帰
+    Sound.cut(); blackout.style.transition = "opacity 1.4s cubic-bezier(.4,0,.6,1)"; blackout.classList.add("on");
+    await sleep(1400); await sleep(700);
+    blackout.style.transition = "opacity .12s"; blackout.classList.remove("on"); Sound.boom(6); party("rainbow"); await wait(450); blackout.style.transition = "";
+  }
   const tg = pl.querySelector(".tgt");
   if (tg) {
     // 3) 画面が光り、合格した欄が光る
