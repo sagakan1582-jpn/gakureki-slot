@@ -783,20 +783,21 @@ async function flyUp(kind, hint) {
   const rows = G_ROWS; G_ROWS = null; const fly = $("gFly"), pl = $("gPlane"), sc = $("scrGacha");
   if (!rows || rows.length < 3 || U.fast) return;
   let pick = rows; if (rows.length > 44) { const top = rows.slice(0, 10), rest = rows.slice(10), st = rest.length / 34; pick = top.concat(Array.from({ length: 34 }, (_, i) => rest[Math.floor(i * st)])); }
-  pl.innerHTML = `<div class="g-light" data-r="${hint}" style="--g:${G_RGB[hint]}"></div>` + pick.map(x => `<div class="g-row" data-r="${x.r || zkRank(kind, x.h)}"><span>${esc(x.n)}</span><i>${(+x.h).toFixed(kind === "u" ? 1 : 0)}</i></div>`).join("");
+  pl.innerHTML = `<div class="g-light" data-r="${hint}" style="--g:${G_RGB[hint]}"></div><div style="height:520px"></div>` + pick.map(x => `<div class="g-row" data-r="${x.r || zkRank(kind, x.h)}"><span>${esc(x.n)}</span><i>${(+x.h).toFixed(kind === "u" ? 1 : 0)}</i></div>`).join("");
   sc.classList.add("flying"); fly.classList.add("on");
-  const H = pl.scrollHeight, from = -(H - 260), to = 10, dur = 2600 + Math.min(1400, pick.length * 25);
+  const H = pl.scrollHeight, from = -(H - 260), to = -60, dur = 3400 + Math.min(1400, pick.length * 25);
   const an = pl.animate([{ transform: `rotateX(64deg) translateY(${from}px)` }, { transform: `rotateX(64deg) translateY(${to}px)` }], { duration: dur, easing: "cubic-bezier(.55,0,.15,1)", fill: "forwards" });
   Sound.drum(dur / 1000 * .8); let k = 0; const tick = setInterval(() => Sound.step(k++ % 8), 140);
-  await an.finished; clearInterval(tick); Sound.stamp(); flash(`rgba(${G_RGB[hint]},.95)`);
-  await wait(450); fly.classList.remove("on"); sc.classList.remove("flying"); await wait(250); an.cancel();
+  const bg = $("gBg"); setTimeout(() => { sc.style.setProperty("--g", G_RGB[hint]); bg.dataset.r = hint; bg.className = "g-bg burst"; Sound.boom(3); }, dur * .9);
+  await an.finished; clearInterval(tick); Sound.stamp();
+  await wait(450); bg.className = "g-bg on"; fly.classList.remove("on"); sc.classList.remove("flying"); await wait(250); an.cancel();
 }
 async function gacha({ title, rank, name, sub, fail }) {
   const sc = $("scrGacha"), env = $("gEnv"), card = $("gCard"), msg = t => $("gMsg").textContent = t;
   const reflow = c => { env.classList.remove("fall", "shake", "wob"); void env.offsetWidth; if (c) env.classList.add(c); };
   const fi = fail ? 0 : G_ORDER.indexOf(rank), hi = Math.min(5, Math.max(0, fi - Math.floor(L.rng() * 3))), hint = G_ORDER[hi];
   env.className = "g-env"; env.dataset.r = hint; card.className = "g-card"; card.innerHTML = "";
-  const halo = $("gHalo"); halo.style.setProperty("--g", G_RGB[hint]); halo.dataset.r = hint; halo.classList.remove("on");
+  $("gBg").className = "g-bg"; const halo = $("gHalo"); halo.style.setProperty("--g", G_RGB[hint]); halo.dataset.r = hint; halo.classList.remove("on");
   $("gH").textContent = title; show("scrGacha"); await flyUp(title.startsWith("大学") ? "u" : title.startsWith("中学") ? "j" : "h", hint); halo.classList.add("on"); Sound.drum(.8);
   await wait(200); reflow("fall"); await wait(500); Sound.stamp(); await wait(250);
   let cur = hi;
@@ -804,8 +805,8 @@ async function gacha({ title, rank, name, sub, fail }) {
     msg(cur === hi ? "封筒をタップ！" : "まだ上がる？ タップ！"); await gTap();
     if (cur >= fi) { reflow("shake"); Sound.tap(); msg("……ここまで"); await wait(650); break; }
     cur++;
-    if (cur === 6) { reflow("wob"); msg("……ん！？"); for (let b = 0; b < 3; b++) { Sound.heart(); await wait(420); } Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; env.dataset.r = "S"; halo.style.setProperty("--g", G_RGB.S); halo.dataset.r = "S"; reflow(""); Sound.boom(6); party("rainbow", centerOf(env)); await wait(700); continue; }
-    reflow("shake"); env.dataset.r = G_ORDER[cur]; halo.style.setProperty("--g", G_RGB[G_ORDER[cur]]); halo.dataset.r = G_ORDER[cur]; Sound.step(cur);
+    if (cur === 6) { reflow("wob"); msg("……ん！？"); for (let b = 0; b < 3; b++) { Sound.heart(); await wait(420); } Sound.cut(); await crtOff(true); await sleep(900); blackout.classList.remove("on"); blackout.style.transition = ""; env.dataset.r = "S"; halo.style.setProperty("--g", G_RGB.S); halo.dataset.r = "S"; sc.style.setProperty("--g", G_RGB.S); $("gBg").dataset.r = "S"; reflow(""); Sound.boom(6); party("rainbow", centerOf(env)); await wait(700); continue; }
+    reflow("shake"); env.dataset.r = G_ORDER[cur]; halo.style.setProperty("--g", G_RGB[G_ORDER[cur]]); halo.dataset.r = G_ORDER[cur]; sc.style.setProperty("--g", G_RGB[G_ORDER[cur]]); $("gBg").dataset.r = G_ORDER[cur]; Sound.step(cur);
     if (cur === 5) { Sound.kyuinL(); flash("rgba(255,201,60,.7)"); party("gold", centerOf(env)); }
     else { cur >= 3 ? Sound.kyuinL(.06, .6) : Sound.kyui(); const p = centerOf(env); FX.burst(p.x, p.y, { n: 14 + cur * 8, colors: cur >= 4 ? REDS : GOLDS, speed: 260 }); }
     msg(`${G_ORDER[cur]}ランクに昇格！`); await wait(cur === 5 ? 700 : 420);
@@ -817,7 +818,7 @@ async function gacha({ title, rank, name, sub, fail }) {
   card.innerHTML = `<div class="g-rk">${fail ? "×" : rank}</div><div class="g-st">${fail ? "不合格" : "合格"}</div><b>${esc(name)}</b><small>${sub}</small>`;
   card.classList.add("on");
   if (fail) Sound.fail(); else { Sound.stamp(); const p = centerOf(card); if (fi >= 5) party(fi === 6 ? "rainbow" : "gold", p); else FX.burst(p.x, p.y, { n: 30 + fi * 12, colors: fi >= 4 ? REDS : GOLDS, speed: 360 }); if (fi >= 4) Sound.kyuin(fi === 6 ? 6 : 3); }
-  await wait(900); msg("タップで次へ"); await gTap(); Sound.pick(); msg(""); env.style.opacity = "";
+  await wait(900); msg("タップで次へ"); await gTap(); Sound.pick(); msg(""); env.style.opacity = ""; $("gBg").className = "g-bg";
 }
 async function schoolExam({ title, myH, cands, sortedAll }) {
   // 受験演出: 偏差値表をのぼって止まる
