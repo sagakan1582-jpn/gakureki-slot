@@ -1986,8 +1986,8 @@ async function univExam() {
   lr.style.transition = "none"; lr.style.transform = pos(0); void lr.offsetWidth;
   if (fell) { Sound.lose(); await cutin("国公立 不合格", "併願の私立へ", "red", 1100, true); }
   const uu = dest.univ && UNIV_L.find(u => u.n === dest.n);
-  G_ROWS = lad.filter(x => x.univ && (!dest.univ || x.k === dest.k)).map(x => { const u0 = UNIV_L.find(u => u.n === x.n); return { n: x.n, h: t === "ri" ? x.h + 5 : x.h, r: u0 ? zkRank("u", uH(u0)) : "F" }; });
-  await gacha({ title: "大学 合格発表", rank: uu ? zkRank("u", uH(uu)) : "F", name: dest.n, sub: dest.univ ? `${dest.k === "n" ? "国公立" : "私立"}・偏差値${(dest.h + (t === "ri" ? 5 : 0)).toFixed(1)}` : "進路決定" });
+  G_ROWS = lad.filter(x => x.univ && (!dest.univ || x.k === dest.k)).map(x => { const u0 = UNIV_L.find(u => u.n === x.n); return { n: x.n, h: t === "ri" ? x.h + 5 : x.h, r: u0 ? uRank(u0) : "F" }; });
+  await gacha({ title: "大学 合格発表", rank: uu ? uRank(uu) : "F", name: dest.n, sub: dest.univ ? `${dest.k === "n" ? "国公立" : "私立"}・偏差値${(dest.h + (t === "ri" ? 5 : 0)).toFixed(1)}` : "進路決定" });
   L.fell = fell;
   finish(dest, di, q, z);
 }
@@ -2057,6 +2057,8 @@ function finish(dest, di, q, z) {
 /* ---- 図鑑 ---- */
 const ZK_TH = { u: [67, 62, 57, 52, 47, 42], h: [70, 65, 60, 55, 50, 45], j: [65, 60, 55, 50, 45, 40] };
 const zkRank = (k, h) => { const t = ZK_TH[k]; const i = t.findIndex(x => h >= x); return "SABCDE"[i] || "F"; };
+const ZK_OVR = { "早稲田大学": "A", "慶應義塾大学": "A", "東京外国語大学": "A" };   // 世間の格付けに合わせて図鑑のランクだけ調整
+const uRank = u => ZK_OVR[u.n] || zkRank("u", uH(u));
 const uH = u => u.bo || !u.ro ? (u.b ?? u.r) : (u.r ?? u.b) + 5;
 let zkTab = "u", zkLast = null;
 const zkKey = () => ((L && $("scrResult").classList.contains("on") ? L.hard : form.hard) ? "zkh" : "zk");
@@ -2071,14 +2073,14 @@ function zkPaint() {
   document.querySelectorAll("[data-zt]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.zt === zkTab)));
   $("zkPref").hidden = zkTab === "u";
   let items;
-  if (zkTab === "u") items = UNIV_L.map(u => ({ key: u.n, n: u.n, h: uH(u), sub: (u.k === "n" ? "国公立" : "私立") }));
+  if (zkTab === "u") items = UNIV_L.map(u => ({ key: u.n, n: u.n, h: uH(u), r: uRank(u), sub: (u.k === "n" ? "国公立" : "私立") }));
   else items = (zkTab === "h" ? SCH.hs[pref] : SCH.jh[pref]).map(s => ({ key: s.pref + "|" + s.n, n: s.n, h: s.h, sub: typeLabel(s.pref, s) }));
   items.sort((a, b) => b.h - a.h);
   const got = zkTab === "u" ? z.u : zkTab === "h" ? z.h : z.j;
   const have = items.filter(x => got[x.key]).length;
   $("zkProg").textContent = `${zkTab === "u" ? "全国" : pref}　${have} / ${items.length}`;
   $("zkBody").innerHTML = [..."SABCDEF"].map(r => {
-    const xs = items.filter(x => zkRank(zkTab, x.h) === r); if (!xs.length) return "";
+    const xs = items.filter(x => (x.r || zkRank(zkTab, x.h)) === r); if (!xs.length) return "";
     const g = xs.filter(x => got[x.key]).length;
     return `<section class="zk-sec" data-r="${r}"><h3><span class="zk-r" data-r="${r}">${r}</span>${g} / ${xs.length}<small>偏差値${r === "F" ? ZK_TH[zkTab][5] + "未満" : ZK_TH[zkTab]["SABCDE".indexOf(r)] + "以上"}</small></h3><div class="zk-grid">` +
       xs.map(x => got[x.key] ? `<div class="zk-c got"><b>${esc(x.n)}${zkLast && zkLast[zkTab] === x.key ? '<span class="zk-new">NEW</span>' : ""}</b><small>${esc(x.sub)}・偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}・${got[x.key]}回</small></div>` : `<div class="zk-c"><b>？？？</b><small>偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}</small></div>`).join("") + "</div></section>";
