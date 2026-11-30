@@ -81,8 +81,8 @@ const base = L => { const w = BASE_W.slice(); if (!engOn(L)) w[ENG] = 0; return 
 const trackScore = (L, t) => wsum(c5v(L.vals, t), WEIGHTS[t]);
 /* ---- 大学入試の点数(v は高校8科目の点) ---- */
 const EXAM = {
-  p: { bun: { 私立: [["国語", v => v[0]], ["英語", v => v[2]], ["社会(得意な1科目)", v => Math.max(v[5], v[6], v[7])]] },
-       ri: { 私立: [["数学", v => v[1]], ["英語", v => v[2]], ["理科(得意な1科目)", v => Math.max(v[3], v[4])]] } },
+  p: { bun: { 私立: [["国語", v => v[0]], ["英語", v => v[2]], ["社会(選択)", v => Math.max(v[5], v[6], v[7])]] },
+       ri: { 私立: [["数学", v => v[1]], ["英語", v => v[2]], ["理科(選択)", v => Math.max(v[3], v[4])]] } },
   n: { bun: { 共通テスト: [["国語", v => v[0]], ["数学", v => v[1]], ["英語", v => v[2]], ["地歴公民①", v => topK(v.slice(5), 1)[0]], ["地歴公民②", v => topK(v.slice(5), 2)[1]], ["理科", v => Math.max(v[3], v[4])]],
              二次試験: [["国語", v => v[0]], ["英語", v => v[2]], ["数学か地歴", v => Math.max(v[1], topK(v.slice(5), 1)[0])]] },
        ri: { 共通テスト: [["国語", v => v[0]], ["数学", v => v[1]], ["英語", v => v[2]], ["物理", v => v[3]], ["化学", v => v[4]], ["地歴公民", v => topK(v.slice(5), 1)[0]]],
@@ -414,10 +414,10 @@ function show(id) { SCREENS.forEach(k => $(k).classList.toggle("on", k === id));
 // どの画面もスクロールなしで1画面に収める(はみ出すぶんだけ全体を縮める)
 function fit() {
   const a = $("app"), scr = document.querySelector(".scr.on"); if (!a || !scr) return;
-  a.style.zoom = ""; const need = scr.offsetHeight + 24, z = Math.min(1, innerHeight / need);
+  a.style.zoom = ""; a.style.minHeight = ""; const need = scr.offsetHeight + 24, z = Math.min(1, innerHeight / need);
   if (z < .995) a.style.zoom = Math.max(.6, z).toFixed(3);
   // iPhoneは16px未満の入力欄に触れると勝手に拡大するので、縮小ぶん文字を大きくして防ぐ
-  const zz = parseFloat(a.style.zoom) || 1; document.querySelectorAll("input,select,textarea").forEach(el => el.style.fontSize = Math.ceil(16 / zz + .5) + "px");
+  const zz = parseFloat(a.style.zoom) || 1; a.style.minHeight = (innerHeight / zz) + "px"; document.querySelectorAll("input,select,textarea").forEach(el => el.style.fontSize = Math.ceil(16 / zz + .5) + "px");
 }
 addEventListener("resize", () => fit());
 let L = null, U = { busy: false, fast: false };
