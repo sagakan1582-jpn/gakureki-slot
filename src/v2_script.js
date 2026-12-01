@@ -28,7 +28,7 @@ const RUSH_IN = [
   [0, 0, .02, .02, .04, .04, .1, .1, .12, .26, .26, .3]];
 const WEIGHTS = { bun: [1.0, 0.6, 1.2, 0.4, 1.0], ri: [0.6, 1.2, 1.1, 1.2, 0.4] };
 const BASE_W = [1, 1, 1, 1, 1];   // 中学・高校受験は5教科均等
-const GRADES = [[90, "S", "#c2187a"], [80, "A", "#8b2fc9"], [70, "B", "#d0352a"], [60, "C", "#d06a10"], [50, "D", "#a88400"], [40, "E", "#2e8a3c"], [20, "F", "#2c78b8"], [0, "G", "#7d8790"]];
+const GRADES = [[120, "極", "#e8a300"], [110, "SS", "#c99a06"], [90, "S", "#c2187a"], [80, "A", "#8b2fc9"], [70, "B", "#d0352a"], [60, "C", "#d06a10"], [50, "D", "#a88400"], [40, "E", "#2e8a3c"], [20, "F", "#2c78b8"], [0, "G", "#7d8790"]];
 const gradeOf = v => GRADES.find(g => v >= g[0]);
 const SEI = ["佐藤", "鈴木", "高橋", "田中", "伊藤", "渡辺", "山本", "中村", "小林", "加藤", "吉田", "山田", "松本", "井上", "木村", "斎藤"];
 const MEI_M = ["蓮", "湊", "陽翔", "悠真", "樹", "大和", "颯太", "律", "蒼", "朝陽"], MEI_F = ["陽葵", "凛", "結菜", "芽依", "葵", "紬", "さくら", "美咲", "澪", "結衣"];
@@ -44,6 +44,8 @@ const ENG = 2;   // 英語は中1から
 const HS_SUBJ = ["国語", "数学", "英語", "物理", "化学", "歴史", "地理", "公民"];
 const G5 = [0, 1, 2, 3, 3, 4, 4, 4];   // 高校の科目 → 小中の5教科
 const JUKU = { big: { n: "大手進学塾", mul: 1.12, rush: 1.5 }, none: { n: "", mul: 1, rush: 1 }, self: { n: "独学", mul: 1.2, rush: 1.7 } };
+// 塾なし(小4〜小6)・公立中(中1〜中3)の各3年間で5%ずつ「才能開花」(設定+2、一生に1回まで)。起きる年は3年のどこかをランダム
+const KAIKA_P = 0.05;
 const SELF_P = 0.02;   // 塾に行かなかった子が、小4〜小6の各年に「独学覚醒」する確率(塾より伸びる)
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 const topK = (a, k) => a.slice().sort((x, y) => y - x).slice(0, k);
@@ -91,7 +93,16 @@ const EXAM = {
 };
 const partScore = (parts, v) => mean(parts.map(([, f]) => f(v)));
 function routeScore(v, track, route) { const P = EXAM[route][track]; const ks = Object.keys(P); return mean(ks.map(k => partScore(P[k], v))); }
-const noisy = (L, rng) => L.vals.map(x => clamp(x + gauss(rng) * 4, 0, 100));
+// 100 = 全国トップレベル。100〜120は「明確な得意科目」: 伸びはゆっくり、本番のブレも小さくなり、120(日本一)はブレなし
+const VMAX = 120; let TD = { k: 1.5, p: 1 };
+function overGain(L, t, raw, bloom, v) {
+  if (t < 0) return 0;
+  const g = Math.max(t > 0 ? 1 : 0, Math.round(raw)) + (bloom ? 15 : 0);
+  if (v + g <= 100) return g;
+  const below = Math.max(0, 100 - v), x = (g - below) * TD.k * Math.pow((VMAX - Math.max(v, 100)) / (VMAX - 100), TD.p);
+  return below + Math.floor(x) + (L.rng() < x - Math.floor(x) ? 1 : 0);
+}
+const noisy = (L, rng) => L.vals.map(x => clamp(x + gauss(rng) * 4 * (x <= 100 ? 1 : (VMAX - x) / (VMAX - 100)), 0, VMAX));
 function stageMul(L) {
   let m = STAGE[L.year];
   if (L.juku && L.year >= 3 && L.year <= 5) m *= JUKU[L.juku].mul;
@@ -104,6 +115,12 @@ const stepOf = L => L.year < 6 ? L.year : 6 + (L.year - 6) * 2 + (L.half || 0);
 const STEP_N = 18;
 function rollYear(L) {
   let awake = false; if (L.juku === "none" && L.year >= 3 && L.year <= 5 && (L.half || 0) === 0 && L.rng() < SELF_P) { L.juku = "self"; awake = true; }
+  let kaika = false;
+  if (!L.kaika && (L.half || 0) === 0) {
+    if (L.year === 3 && L.kz3 == null) L.kz3 = (L.juku === "none" || L.juku === "self") && L.rng() < KAIKA_P ? 3 + Math.floor(L.rng() * 3) : -1;
+    if (L.year === 6 && L.kz6 == null) L.kz6 = (L.sim ? L.jhMul === 1 : !L.jh) && L.rng() < KAIKA_P ? 6 + Math.floor(L.rng() * 3) : -1;
+    if (L.year === L.kz3 || L.year === L.kz6) { L.kaika = L.talent + 1; L.talent = Math.min(5, L.talent + 2); kaika = true; }
+  }
   let rush = null;
   if (L.rush > 0) { if (L.rush < 4 && L.rng() < 0.6) { L.rush++; rush = "keep"; } else if (L.rng() < 0.12) { L.rush++; rush = "revive"; } else { L.rush = 0; rush = "end"; } }   // 終わるはずが12%で暗転から復活
   const hs = halfOn(L) ? 0.55 : 1;
@@ -119,11 +136,11 @@ function rollYear(L) {
     const mm = m * off * (g === L.good ? 1.25 : g === L.bad ? 0.8 : 1) * (v >= 85 ? 0.55 : v >= 70 ? 0.8 : 1) * (i === ENG && L.year <= 8 ? 1.5 : 1);
     return pickW(L.rng, TIER_W.map((w, k) => w * Math.pow(mm, k)));
   });
-  const gains = tiers.map((t, i) => t < 0 ? 0 : Math.min(100 - L.vals[i], Math.max(t > 0 ? 1 : 0, Math.round((LO[t] + Math.floor(L.rng() * (HI[t] - LO[t] + 1))) * SET_G[L.talent] * hs)) + (bloom ? 15 : 0)));
-  return { tiers, gains, rush, bloom, awake, best: Math.max(...tiers) };
+  const gains = tiers.map((t, i) => t < 0 ? 0 : Math.min(VMAX - L.vals[i], overGain(L, t, (LO[t] + Math.floor(L.rng() * (HI[t] - LO[t] + 1))) * SET_G[L.talent] * hs, bloom, L.vals[i])));
+  return { tiers, gains, rush, bloom, awake, kaika, best: Math.max(...tiers) };
 }
 function applyYear(L, o, end = true) {
-  for (let i = 0; i < L.vals.length; i++) L.vals[i] = clamp(L.vals[i] + o.gains[i], 0, 100);
+  for (let i = 0; i < L.vals.length; i++) L.vals[i] = clamp(L.vals[i] + o.gains[i], 0, VMAX);
   L.lamps[stepOf(L)] = o.best; L.rushYears[stepOf(L)] = !!L.rush; L.hist.push(o.tiers);
   L.gold += o.tiers.filter(t => t === 5).length; L.rainbow += o.tiers.filter(t => t === 6).length; if (o.bloom) L.bloom++;
   if (end) { L.scoreHist.push(score(L)); L.baseHist.push(base(L)); }
@@ -143,7 +160,7 @@ function simulate(pre) {
   const baseY = [new Float32Array(SIM_N), new Float32Array(SIM_N)];
   const ex = { bun: { p: [], n: [] }, ri: { p: [], n: [] } };
   for (let n = 0; n < SIM_N; n++) {
-    const L = newLife(rng, "");
+    const L = newLife(rng, ""); L.sim = true;
     for (let y = 0; y < 12; y++) {
       L.year = y;
       if (y === 3) { const f = pre ? topFrac(pre.perYear[2], score(L)) : 0.5; L.juku = f <= JUKU_LINE && rng() < 0.6 ? "big" : "none"; }
@@ -171,6 +188,10 @@ const correctH = (h0, hsH) => { const a = hsAnchor(hsH), d = h0 - a; return Math
 function build() { if (!PRE) PRE = simulate(null); if (!SIM) SIM = simulate(PRE); return SIM; }
 function upper(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (a[mid] <= x) lo = mid + 1; else hi = mid; } return lo; }
 function lower(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (a[mid] < x) lo = mid + 1; else hi = mid; } return lo; }
+// 大学入試の順位: 上位0.1%の線から120(天下無双)までは、点数がそのまま難易度に効く(対数で直線)。120なら理三の線より上
+let Q_TOP = 1.5e-5;
+const Q_TAIL = 0.001;
+function uFrac(a, x, rng) { const n = a.length, t = a[n - Math.ceil(n * Q_TAIL)]; if (x <= t) return topFrac(a, x, rng); return Q_TAIL * Math.pow(Q_TOP / Q_TAIL, Math.min(1, (x - t) / (VMAX - t))); }
 function topFrac(a, x, rng) { const lb = lower(a, x), ub = upper(a, x); return (a.length - ub + (rng ? rng() : 0.5) * (ub - lb)) / a.length; }
 // 上位 r の人たちだけの平均とばらつき(中学受験の受験者層)
 function topStats(sorted, r) { const k = Math.max(50, Math.floor(sorted.length * r)); return stats(sorted.subarray(sorted.length - k)); }
@@ -197,9 +218,11 @@ const BUN_ONLY = new Set(["一橋大学", "東京外国語大学", "小樽商科
 // 東大だけは科類に分ける(偏差値は東大全体の値と各科類の難しさの差からの推定、在籍者は前期定員の比で按分)
 const TODAI = [["文科一類", 72.5, 0, 401], ["文科二類", 71.0, 0, 353], ["文科三類", 70.5, 0, 469], ["理科一類", 71.0, 1, 1108], ["理科二類", 70.0, 1, 532], ["理科三類", 75.5, 1, 97]];
 const UNIV_L = DATA.univ.flatMap(u => u.n !== "東京大学" ? [u] : TODAI.map(([k, h, ri, cap]) => ({ ...u, n: `東京大学 ${k}`, b: h, r: h, he: true, todai: ri ? "ri" : "bun", p: u.p * cap / 2960, ug: Math.round(u.ug * cap / 2960) })));
-function ladderFor(track, pref) {
+// 女子大は男子の進路に出さない(その分の人数は他の大学に割り振る)
+const WOMEN_U = new Set(["お茶の水女子大学", "奈良女子大学", "東京女子大学", "日本女子大学", "京都女子大学", "同志社女子大学", "武庫川女子大学", "津田塾大学"]);
+function ladderFor(track, pref, sex) {
   const P = DATA.pref[pref], key = track === "bun" ? "b" : "r", ru = P.univ / 100;
-  const pool = UNIV_L.filter(u => !(track === "bun" ? RI_ONLY : BUN_ONLY).has(u.n) && (!u.todai || u.todai === track)), keep = UNIV_TOTAL / pool.reduce((a, u) => a + u.p, 0);
+  const pool = UNIV_L.filter(u => !(track === "bun" ? RI_ONLY : BUN_ONLY).has(u.n) && (!u.todai || u.todai === track) && !(sex === "m" && WOMEN_U.has(u.n))), keep = UNIV_TOTAL / pool.reduce((a, u) => a + u.p, 0);
   const univ = pool.slice().sort((a, b) => b[key] - a[key] || b.ug - a.ug)
     .map(u => ({ ...u, h: u[key], hEst: u.he || (track === "bun" ? u.bo : u.ro), univ: true, pp: u.p * keep / UNIV_TOTAL * ru }));
   const rest = 1 - ru - P.tan / 100 - P.sen / 100;
@@ -331,7 +354,7 @@ const Sound = (() => {
     },
     chance(l) { api.yokoku(l); },
     fan() { api.rainbow(); },
-    rushIn() { api.kakuhen(false); setTimeout(() => api.bgm(true), 2000); },
+    rushIn() { api.kakuhen(false); api.bgm(true); },
     rushKeep() { arp([C * 1.5, C * 2, C * 2.52, C * 3], .07, .06, 0, "square"); thump(0, .35); coin(6, .6); },
     rushEnd() { api.bgm(false); tone(600, .6, "sawtooth", .06, 0, 60); },
     // 確変中の曲(短いループを合成)
@@ -482,7 +505,7 @@ function paintPlate(i, animate) {
   const changed = ge.textContent && ge.textContent !== g;
   if (i === ENG && !engOn(L) && v === 0) { ge.textContent = "—"; ge.style.color = ""; ve.textContent = ""; el.querySelector(".gauge i").style.width = "0"; return; }
   ge.textContent = g; ge.style.color = col; ve.textContent = v;
-  const bar = el.querySelector(".gauge i"); bar.style.width = v + "%"; bar.style.background = col;
+  const bar = el.querySelector(".gauge i"); bar.style.width = (v / VMAX * 100) + "%"; bar.style.background = col;
   if (animate) { ve.classList.remove("bump"); void ve.offsetWidth; ve.classList.add("bump"); if (changed) { ge.classList.remove("pop"); void ge.offsetWidth; ge.classList.add("pop"); } }
 }
 const yrLabel = L => YEARS[Math.min(L.year, 11)] + (halfOn(L) && L.year < 12 ? (L.half ? " 後期" : " 前期") : "");
@@ -522,10 +545,10 @@ function shake(px = 8) { const a = $("app"); a.style.setProperty("--sh", px + "p
 const mk = (cls, html = "") => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; document.body.appendChild(d); return d; };
 const ovWord = mk("ovWord", "<b></b><small></small>"), ovEdge = mk("ovEdge"), ovGlow = mk("ovGlow"), ovCrt = mk("ovCrt"),
   ovChar = mk("ovChar", '<div class="ch-band"><span class="ch-who">担任</span><b class="ch-line"></b></div>');
-async function word(t, kind = "gold", ms = 1000, sub = "") {
+async function word(t, kind = "gold", ms = 1000, sub = "", hard = false) {
   ovWord.querySelector("b").textContent = t; ovWord.querySelector("small").textContent = sub; ovWord.dataset.kind = kind;
   ovWord.classList.remove("on"); void ovWord.offsetWidth; ovWord.classList.add("on"); Sound.word();
-  await skipWait(ms); ovWord.classList.remove("on");
+  await (hard ? sleep(ms) : skipWait(ms)); ovWord.classList.remove("on");
 }
 function edge(l) { ovEdge.dataset.l = l || ""; }
 function glow(kind, ms = 1200) { ovGlow.dataset.kind = kind; ovGlow.classList.remove("on"); void ovGlow.offsetWidth; ovGlow.classList.add("on"); setTimeout(() => ovGlow.classList.remove("on"), ms); }
@@ -577,7 +600,15 @@ async function spin() {
   const before = score(L), prevRank = L.rankName, prevG = L.vals.map(v => gradeOf(v)[1]);
   const o = rollYear(L);
   const yearEnd = !halfOn(L) || L.half === 1;
-  const yokoku = yokokuOf(o, L.rng()); U.noskip = o.best >= 5 || o.bloom || o.rush === "in";
+  const yokoku = yokokuOf(o, L.rng()); U.noskip = o.best >= 5 || o.bloom || o.rush === "in" || o.kaika;
+  if (o.kaika) {   // 暗転 → 虹色の最大演出(スキップ不可)
+    U.noskip = true; const tint0 = $("app").dataset.tint;
+    Sound.cut(); await crtOff(true); await sleep(1100); blackout.classList.remove("on"); blackout.style.transition = "";
+    $("app").dataset.tint = "rainbow"; document.body.classList.add("kaikaOn"); Sound.boom(6); Sound.rainbow(); party("rainbow");
+    setTimeout(() => party("rainbow", { x: innerWidth * .25, y: innerHeight * .3 }), 450); setTimeout(() => party("rainbow", { x: innerWidth * .75, y: innerHeight * .55 }), 900); setTimeout(() => { Sound.kakuhen(false); party("rainbow"); }, 1400);
+    await word("才能開花", "kaika", 3000, "素質が上がった！", true);
+    document.body.classList.remove("kaikaOn"); $("app").dataset.tint = tint0 || "";
+  }
   if (o.awake) { Sound.kakuhen(false); party("gold"); await word("独学覚醒", "rainbow", 1500, "塾に行かずに、自分で勉強に火がついた（小6まで伸びが1.2倍）"); $("yrSchool").textContent = "地元の公立小学校・独学で覚醒"; }
   if (o.rush === "in") { $("cab").classList.add("rush"); Sound.rushIn(); party("rainbow"); await word("確変突入！", "rush", 1400, "継続率60%　金と虹が出やすくなる"); marquee("確変 1回目　継続率60%", "rush"); }
   else if (o.rush === "keep") { Sound.rushKeep(); await word("確変継続", "rush", 800, `確変 ${L.rush}回目`); marquee(`確変 ${L.rush}回目　継続率60%`, "rush"); }
@@ -613,8 +644,8 @@ async function spin() {
     if (t === 5 && !U.fast && !reached) {
       reached = true; Sound.reachStart(highLeft >= 2 || t === 6); marquee(highLeft >= 2 ? "まだ来る…！" : "最後の1枚…", "gold");
       $("reels").classList.add("reach"); cells.forEach(x => x.classList.contains("spin") && x.classList.add("slow"));
-      await decel(c, highLeft >= 2 ? 1250 : 950); Sound.reachStop();
-    } else if (t === 5 && !U.fast) await decel(c, 600);
+      await decel(c, highLeft >= 2 ? 800 : 600); Sound.reachStop();
+    } else if (t === 5 && !U.fast) await decel(c, 400);
     await wait(110);
     if (t === 6 && blackRoll) { c.className = "cell t1 landed hold"; setNum(c, "+" + Math.floor(L.rng() * 3)); Sound.stop(1, k); hidden.push(i); }
     else if (t === 6) { c.className = "cell t6 landed"; setNum(c, "+" + o.gains[i]); floatUp(c, o.gains[i], 6); Sound.stop(6, k); party("rainbow", centerOf(c)); await wait(400); }
@@ -773,7 +804,7 @@ async function trackStage() {
     { v: "bun", t: "文系に進む", d: `国語・英語・地歴公民が効く。物理・化学は伸びにくくなる。いまの力だと文系の上位 ${(pb * 100).toFixed(pb < .01 ? 2 : 1)}% 相当。`, tag: rec === "bun" ? "おすすめ" : "", hot: rec === "bun" },
     { v: "ri", t: "理系に進む", d: `数学・英語・物理・化学が効く。地歴公民は伸びにくくなる。いまの力だと理系の上位 ${(pr * 100).toFixed(pr < .01 ? 2 : 1)}% 相当。`, tag: rec === "ri" ? "おすすめ" : "", hot: rec === "ri" }],
     "そろそろ進路を決める時期だな");
-  L.track = t; L.ladder = ladderFor(t, L.pref); buildReels();
+  L.track = t; L.ladder = ladderFor(t, L.pref, L.sex); buildReels();
   $("trackChip").textContent = `${L.pref} ・ ${t === "bun" ? "文系" : "理系"}`;
   await stageSplash(t === "bun" ? "文系コースへ" : "理系コースへ", "ここからは受験科目に絞って伸ばす");
   paintScore(null); marquee("高校2年、受験に向けて"); show("scrSlot"); paintHud();
@@ -1012,7 +1043,7 @@ async function routeStage() {
   const grades = L.subj.map((s, i) => { const [, g, c] = gradeOf(v[i]); return `<span class="mini" style="color:${c}">${s}<b>${g}</b>${v[i]}</span>`; }).join("");
   const pct = f => (f * 100).toFixed(f < .01 ? 2 : 1);
   // 国公立のいちばん下の大学にも届きそうにない(模試の順位がその線より15%以上下)なら私立だけ
-  const lastN = Math.max(...ladderFor(t, L.pref).filter(x => x.k === "n").map(x => x.c1)), nOk = pn <= lastN * 1.15;
+  const lastN = Math.max(...ladderFor(t, L.pref, L.sex).filter(x => x.k === "n").map(x => x.c1)), nOk = pn <= lastN * 1.15;
   if (!nOk) {
     L.route = "p"; dropFor(L); $("trackChip").textContent = `${L.pref} ・ ${t === "bun" ? "文系" : "理系"} ・ 私立`;
     await sadSplash("国公立は厳しい", `模試の国立型は上位${pct(pn)}%　国公立は厳しく、3科目に全てをかける`); marquee("高校3年、受験の年"); show("scrSlot"); paintHud(); return;
@@ -1041,7 +1072,7 @@ async function sitExam(title, parts, v) {
   $("examSheet").innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12px;color:#5d6577"><span>得点率</span><span>${L.track === "bun" ? "文系" : "理系"}</span></div>` +
     parts.map(([n]) => `<div class="erow"><span>${n}</span><span class="bar"><i></i></span><span class="sc">0</span></div>`).join("");
   $("examMsg").textContent = "答案を回収しています…"; $("ladder").innerHTML = "";
-  const marks = parts.map(([, f]) => Math.round(f(v)));
+  const marks = parts.map(([, f]) => Math.min(100, Math.round(f(v))));
   await sleep(300);
   [...$("examSheet").querySelectorAll(".erow")].forEach((r, i) => setTimeout(() => { r.querySelector(".bar i").style.width = marks[i] + "%"; r.querySelector(".sc").textContent = marks[i] + "%"; Sound.step(i); }, i * 170));
   await sleep(parts.length * 170 + 500);
@@ -1060,7 +1091,7 @@ async function univExam() {
     if (r === "n" && k === "共通テスト") { await cutin(avg >= 80 ? "共通テスト 大成功" : avg >= 65 ? "共通テスト 手ごたえあり" : "共通テスト 苦戦", avg >= 80 ? "このまま二次へ" : "二次で取り返す", avg >= 80 ? "gold" : "red", 1000, true); }
   }
   const S = SIM, ex = routeScore(v, t, r), lad = L.ladder;
-  const hsH = L.hs ? L.hs.h : 45, q = topFrac(S.exam[t][r], ex, L.rng), z = 50 - 10 * normInv(Math.min(.9999, Math.max(.0001, q)));   // 偏差値は順位から(上側が伸びすぎないように)
+  const hsH = L.hs ? L.hs.h : 45, q = ex >= VMAX - 1e-6 ? 0 : uFrac(S.exam[t][r], ex, L.rng), z = 50 - 10 * normInv(Math.min(.9999, Math.max(.0001, q)));   // 偏差値は順位から(上側が伸びすぎないように)
   // 同学年の中での位置 → その位置の偏差値 → 選んだ側(国公立/私立)で届くいちばん上の大学
   // 狙える偏差値が大学の範囲なら、その偏差値以下でいちばん上の大学。低すぎるときだけ同学年の順位で短大・専門・就職へ
   const g0 = destOf(lad, q), h0 = lad[g0].univ ? lad[g0].h : 33, tH = correctH(h0, hsH), fixed = tH !== h0;
@@ -1126,7 +1157,7 @@ function finish(dest, di, q, z) {
   const nS = L.subj.length, R = 74, cx = 90, cy = 88;
   const pt = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / nS; return [(cx + r * Math.cos(a)).toFixed(1), (cy + r * Math.sin(a)).toFixed(1)]; };
   const ring = k => L.subj.map((_, i) => pt(i, R * k).join(",")).join(" ");
-  const radar = `<svg class="rc-radar" viewBox="0 0 180 176" aria-hidden="true">${[1, .75, .5, .25].map(k => `<polygon points="${ring(k)}" class="rc-grid"/>`).join("")}${L.subj.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, R)[0]}" y2="${pt(i, R)[1]}" class="rc-grid"/>`).join("")}<polygon class="rc-poly" points="${L.subj.map((_, i) => pt(i, R * Math.max(.06, Math.min(1, L.vals[i] / 100))).join(",")).join(" ")}"/>${L.subj.map((s, i) => { const [x, y] = pt(i, R + 11); return `<text x="${x}" y="${y}" class="rc-ax">${s}</text>`; }).join("")}</svg>`;
+  const radar = `<svg class="rc-radar" viewBox="0 0 180 176" aria-hidden="true">${[1, .75, .5, .25].map(k => `<polygon points="${ring(k)}" class="rc-grid"/>`).join("")}${L.subj.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, R)[0]}" y2="${pt(i, R)[1]}" class="rc-grid"/>`).join("")}<polygon class="rc-poly" points="${L.subj.map((_, i) => pt(i, R * Math.max(.06, Math.min(1, L.vals[i] / VMAX))).join(",")).join(" ")}"/>${L.subj.map((s, i) => { const [x, y] = pt(i, R + 11); return `<text x="${x}" y="${y}" class="rc-ax">${s}</text>`; }).join("")}</svg>`;
   const row = (tag, s, fb, note) => `<div class="rc-row"><em>${tag}</em><b>${s ? esc(s.n) : fb}</b><span>${s ? `偏差値${s.h}` : note || ""}</span></div>`;
   $("card").className = "card rc";
   $("card").innerHTML = `
@@ -1143,7 +1174,7 @@ function finish(dest, di, q, z) {
     <div class="rc-path">${row("中学", L.jh, `地元の公立中学校`, L.jhTook ? "中受は不合格" : "")}${row("高校", L.hs, "—")}<div class="rc-row"><em>${dest.univ ? "大学" : "進路"}</em><b>${esc(dest.n)}</b><span>${dest.univ ? hTag.replace("偏差値 ", "偏差値") : ""}</span></div></div>
     <div class="rc-sum"><span class="rc-k">18回の通算</span><b>${L.gold}</b><span>金</span><b>${L.rainbow}</b><span>覚醒</span><b>${(q * 100).toFixed(q < 0.01 ? 2 : 1)}<small>%</small></b><span>上位</span></div>
     <div class="hist rc-hist">${L.lamps.map(t => `<i data-t="${t}"></i>`).join("")}</div>
-    <div class="rc-foot"><span class="rc-k">素質</span><span class="pips" id="pips">${[1,2,3,4,5,6].map(i => `<i data-on="${i <= L.talent + 1 ? 1 : 0}">${i}</i>`).join("")}</span><b class="pipN" id="pipN">設定${L.talent + 1}</b><span class="rc-type">成長の型 <b>${T}</b></span></div>`;
+    <div class="rc-foot"><span class="rc-k">素質</span><span class="pips" id="pips">${[1,2,3,4,5,6].map(i => `<i data-on="${i <= L.talent + 1 ? 1 : 0}">${i}</i>`).join("")}</span><b class="pipN" id="pipN">設定${L.talent + 1}${L.kaika ? `<small>（才能開花 ${L.kaika}→${L.talent + 1}）</small>` : ""}</b><span class="rc-type">成長の型 <b>${T}</b></span></div>`;
   $("cardAfter").innerHTML = above ? (need < 0.00005 ? `あとほんの少しで ${esc(above.n)} だった` : `あと上位 ${(need * 100).toFixed(need < 0.01 ? 2 : 1)}% で ${esc(above.n)} だった`) : "";
   show("scrResult");
   U.result = `学歴スロット ${lives}回目の人生（${L.pref}）：${L.jh ? L.jh.n + "→" : ""}${L.hs ? L.hs.n + "→" : ""}${dest.n}（同い年の約${fmt(one)}人に1人）／称号「${title}」`;
@@ -1218,7 +1249,7 @@ function openSheet() {
   <h2>確率と出典</h2>
   <p>選んだ都道府県に生まれ、小1から高3まで18回スロットを回して科目を伸ばします。中学・高校は<strong>偏差値</strong>で決まり、大学は<strong>実際の学部在籍者数の割合</strong>で決まります。</p>
   <h3>塾（小4のはじめ）と英語・文理</h3>
-  <p>小3の終わりに学年の上位${JUKU_LINE * 100}%以内なら大手進学塾（小4〜小6の伸び1.12倍、確変に入りやすい）を選べます。塾に行かなかった場合、小4〜小6の各年に2%の確率で「独学覚醒」し、小6まで伸びが1.2倍（塾より上）になります。英語は中1から始まり、小学生のあいだは4教科で比べます。高2のはじめに文系か理系、高3のはじめに国公立か私立を選びます。同学年の分布をつくる3万人も、同じルールで塾に入り（誘われた人の6割）、塾なしの人は同じ確率で独学覚醒し、得点が高くなる方の文理を選びやすいとしています。</p>
+  <p>小3の終わりに学年の上位${JUKU_LINE * 100}%以内なら大手進学塾（小4〜小6の伸び1.12倍、確変に入りやすい）を選べます。塾に行かなかった場合、小4〜小6の各年に2%の確率で「独学覚醒」し、小6まで伸びが1.2倍（塾より上）になります。また、塾に行かなかった小4〜小6と、公立中学校に通う中1〜中3では、それぞれ5%の確率で「才能開花」が起き、そこから伸び方が大きく変わります（一生に1回まで）。英語は中1から始まり、小学生のあいだは4教科で比べます。高2のはじめに文系か理系、高3のはじめに国公立か私立を選びます。同学年の分布をつくる3万人も、同じルールで塾に入り（誘われた人の6割）、塾なしの人は同じ確率で独学覚醒し、得点が高くなる方の文理を選びやすいとしています。</p>
   <h3>中学受験（小6の終わり）</h3>
   <p>受験するかは自分で選べます。受験での偏差値は、その都道府県の中受率×1.6（上限60%）にあたる上位層を受験者とみなし、その中での位置から出します。偏差値＋当日の運（標準偏差2.2）で届く学校のうち、いちばん偏差値の高い学校に合格します。県外の学校は、偏差値70以上の国立・私立のうち通学区域などの制限がない学校と、寮があり全国から集まる学校（ラ・サール、北嶺、海陽、愛光、西大和学園、青雲など）だけ受けられます。男子校・女子校は性別で判定します。</p>
   <h3>高校受験（中3の終わり）</h3>
