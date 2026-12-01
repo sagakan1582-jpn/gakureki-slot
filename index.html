@@ -1276,8 +1276,10 @@ let RONIN_EC = 0.7;   // 本番の出来の前年との相関
 let RONIN_MAG = 1.5;  // 上がる/下がるときの幅(偏差値で 1 + 平均1.5)
 const roninK = L => Math.min(L.ronin, 3) - 1;
 let _rsd = 0; const roninSD = () => _rsd || (_rsd = stats(SIM.perYear[11]).sd);
+// 4浪目からも、浪数が増えるほど下がる確率が上がり続ける(1年ごとに+7%、最大80%)。上がる確率は年ごとに3/4に
+function roninP(n) { if (n <= 3) return RONIN_P[n - 1]; const k = n - 3, dn = Math.min(0.8, RONIN_P[2][2] + 0.07 * k), up = Math.max(0.01, RONIN_P[2][0] * Math.pow(0.75, k)); return [up, 1 - up - dn, dn]; }
 function roninPlan(L) {
-  const c = pickW(L.rng, RONIN_P[roninK(L)]), ex = () => 1 + Math.min(7, -Math.log(1 - L.rng()) * RONIN_MAG);
+  const c = pickW(L.rng, roninP(L.ronin)), ex = () => 1 + Math.min(7, -Math.log(1 - L.rng()) * RONIN_MAG);
   const dz = c === 0 ? ex() : c === 2 ? -ex() : (L.rng() * 2 - 1) * 0.8;
   return dz * roninSD() / 10;   // 偏差値の変化 → 点数
 }
