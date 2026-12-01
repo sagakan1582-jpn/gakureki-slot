@@ -1070,6 +1070,11 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 #scrTitle .t-btns{order:2;display:grid;grid-template-columns:1fr 1fr;gap:8px}#scrTitle .t-btns .zk-btn{width:100%;padding:10px 8px;white-space:nowrap}
 #scrTitle .t-left{order:3;flex-direction:row;justify-content:center;align-items:center;gap:14px}#scrTitle .t-left .tiny{white-space:nowrap}
 #scrTitle #ttBest{text-align:center}
+/* モードで画面の高さが変わらないよう、3モードとも同じ大きさの説明枠を出す */
+.normal-note{display:none;margin:2px 4px 0;padding:8px 12px;border-radius:10px;background:rgba(4,16,40,.7);border:1px solid #39aaff;color:#d6e8ff;font-size:12.5px;line-height:1.5;text-align:center}
+.normal-note b{color:#7cc4ff;font-size:14px}
+.app[data-mode="normal"] .normal-note{display:block}
+.easy-note,.hard-note,.normal-note{box-sizing:border-box;height:58px;align-self:stretch;width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 </style>
 
 <div class="app" id="app">
@@ -1080,7 +1085,8 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
       <div class="t-kicker">地元で中学・高校を勝ち抜いて、全国の大学へ</div>
       <h1 class="t-logo">学歴<br>スロット</h1>
       <p class="easy-note">🌱 <b>イージーモード</b><br>東大理三に合格できる確率 <b>約0.1%</b></p>
-      <p class="hard-note" id="hardNote">🔥 <b>ハードモード</b><br>合格できる割合が現実と同じ。難関校・難関大は本当に狭き門です。</p>
+      <p class="hard-note" id="hardNote">🔥 <b>ハードモード</b><br>合格できる割合が現実と同じ。本当に狭き門です。</p>
+      <p class="normal-note">🎓 <b>ノーマルモード</b><br>素質（設定4以上）が少し出やすい標準モード</p>
     </div>
     <form class="form" id="ttForm" autocomplete="off">
       <div style="display:flex;flex-direction:column;gap:6px">

@@ -470,14 +470,21 @@ let toastT = 0; function toast(t) { const el = $("toast"); el.textContent = t; e
 const SCREENS = ["scrGacha", "scrTitle", "scrSlot", "scrFork", "scrExam", "scrStage", "scrResult"];
 function show(id) { SCREENS.forEach(k => $(k).classList.toggle("on", k === id)); window.scrollTo({ top: 0 }); fit(); }
 // どの画面もスクロールなしで1画面に収める(はみ出すぶんだけ全体を縮める)
+// 実際に見える高さ(Safariの下のツールバーやホームバーのぶんを除く)
+function viewH() {
+  let p = $("vhProbe"); if (!p) { p = document.createElement("div"); p.id = "vhProbe"; p.style.cssText = "position:fixed;left:0;top:0;width:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)"; document.body.appendChild(p); }
+  const cs = getComputedStyle(p), ins = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const h = Math.min(innerHeight, (window.visualViewport && visualViewport.height) || innerHeight, document.documentElement.clientHeight || innerHeight);
+  return h - ins;
+}
 function fit() {
   const a = $("app"), scr = document.querySelector(".scr.on"); if (!a || !scr) return;
-  a.style.zoom = ""; a.style.minHeight = ""; const need = scr.offsetHeight + 24, z = Math.min(1, innerHeight / need);
+  a.style.zoom = ""; a.style.minHeight = ""; const need = scr.offsetHeight + 24, z = Math.min(1, viewH() / need);
   if (z < .995) a.style.zoom = Math.max(.6, z).toFixed(3);
   // iPhoneは16px未満の入力欄に触れると勝手に拡大するので、縮小ぶん文字を大きくして防ぐ
   const zz = parseFloat(a.style.zoom) || 1; a.style.minHeight = (innerHeight / zz) + "px"; document.querySelectorAll("input,select,textarea").forEach(el => el.style.fontSize = Math.ceil(16 / zz + .5) + "px");
 }
-addEventListener("resize", () => fit());
+addEventListener("resize", () => fit()); if (window.visualViewport) visualViewport.addEventListener("resize", () => fit());
 let L = null, U = { busy: false, fast: false };
 let form = { mode: store.get("mode", store.get("hard", false) ? "hard" : "normal"), get hard() { return this.mode === "hard"; }, track: store.get("track", "bun"), sex: store.get("sex", "m"), pref: store.get("pref", "東京都") };
 if (!DATA.pref[form.pref]) form.pref = "東京都";
@@ -1265,7 +1272,7 @@ function zkPaint() {
 }
 async function zkOpen() { $("zkPanel").querySelector("h2").textContent = form.mode === "hard" ? "🔥 ハード図鑑" : form.mode === "easy" ? "🌱 イージー図鑑" : "ノーマル図鑑"; await schoolsReady; const sel = $("zkPref"); if (!sel.options.length) sel.innerHTML = PREFS.map(p => `<option>${p}</option>`).join(""); sel.value = (L && L.pref) || form.pref; zkTab = "u"; zkPaint(); $("zkOv").classList.add("on"); }
 $("zkBtn").addEventListener("click", zkOpen);
-document.querySelectorAll("[data-mode-btn]").forEach(b => b.addEventListener("click", () => { form.mode = b.dataset.modeBtn; store.set("mode", form.mode); paintTitle(); toast(form.mode === "hard" ? "ハード：合格できる割合が現実と同じ" : form.mode === "easy" ? "イージー：理三に合格できる確率 約0.1%" : "ノーマル"); }));
+document.querySelectorAll("[data-mode-btn]").forEach(b => b.addEventListener("click", () => { form.mode = b.dataset.modeBtn; store.set("mode", form.mode); paintTitle(); fit(); toast(form.mode === "hard" ? "ハード：合格できる割合が現実と同じ" : form.mode === "easy" ? "イージー：理三に合格できる確率 約0.1%" : "ノーマル"); }));
 $("zkClose").addEventListener("click", () => $("zkOv").classList.remove("on"));
 $("zkOv").addEventListener("click", e => { if (e.target.id === "zkOv") $("zkOv").classList.remove("on"); });
 document.querySelectorAll("[data-zt]").forEach(b => b.addEventListener("click", () => { zkTab = b.dataset.zt; zkPaint(); }));
@@ -1378,6 +1385,6 @@ setTimeout(() => { build(); }, 60);
 /* ---- 拡大・ピンチ・ダブルタップズームを止めて画面を固定 ---- */
 const zoomed = () => window.visualViewport && visualViewport.scale > 1.01;   // 万一拡大されたら元に戻すピンチだけは許す
 ["gesturestart", "gesturechange", "gestureend"].forEach(t => document.addEventListener(t, e => { if (!zoomed()) e.preventDefault(); }, { passive: false }));
-document.addEventListener("touchmove", e => { if (zoomed()) return; if (e.touches.length > 1 || !e.target.closest(".panel,#zkBody")) e.preventDefault(); }, { passive: false });
+document.addEventListener("touchmove", e => { if (zoomed()) return; if (e.touches.length > 1 || !e.target.closest(".panel,#zkBody,#scrTitle")) e.preventDefault(); }, { passive: false });
 document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
 document.addEventListener("focusout", () => setTimeout(() => { window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }, 60));
