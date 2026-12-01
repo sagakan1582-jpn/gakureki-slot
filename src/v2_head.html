@@ -1045,6 +1045,14 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .ovWord.on[data-kind=kaika]::after{animation:kaikaBg 2.8s linear both,kaikaStrobe .4s steps(5) infinite}
 @keyframes kaikaBg{0%{opacity:0}8%{opacity:1}88%{opacity:1}100%{opacity:0}}
 @keyframes kaikaStrobe{0%{filter:hue-rotate(0)}100%{filter:hue-rotate(360deg)}}
+.cell.down{background:radial-gradient(#2a2f3d,#0c0f17)!important;color:#8a93ab!important}
+.dUp.neg{color:#8a93ab!important;font-size:24px}
+.rc-ronin{background:#ff3b52!important;color:#fff!important;border-color:#ff3b52!important}
+.rc .rc-tbl>div{grid-template-columns:minmax(0,1fr) auto auto!important;column-gap:5px!important}
+.rc .rc-tbl span{overflow:hidden;text-overflow:clip}
+.rc .rc-tbl b{min-width:20px;letter-spacing:-.04em}
+.rc .rc-tbl i{min-width:28px}
+.rc-dz{display:block;font-size:11px;font-weight:700;margin-top:2px}.rc-dz.up{color:#1f8a4c}.rc-dz.dn{color:#c0392b}
 </style>
 
 <div class="app" id="app">
@@ -1163,7 +1171,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
     <div class="card" id="card"></div>
     <p class="rc-after" id="cardAfter"></p>
     <div class="row-btns">
-      <button class="btn-sub" id="copyBtn" type="button">結果をコピー</button>
+      <button class="btn-sub" id="copyBtn" type="button">浪人する</button>
       <button class="btn-sub" type="button" data-open-sheet>確率と出典</button>
     </div>
     <button class="btn-main" id="againBtn" type="button">もう一度生まれる</button>

@@ -46,6 +46,29 @@ const G5 = [0, 1, 2, 3, 3, 4, 4, 4];   // 高校の科目 → 小中の5教科
 const JUKU = { big: { n: "大手進学塾", mul: 1.12, rush: 1.5 }, none: { n: "", mul: 1, rush: 1 }, self: { n: "独学", mul: 1.2, rush: 1.7 } };
 // 塾なし(小4〜小6)・公立中(中1〜中3)の各3年間で5%ずつ「才能開花」(設定+2、一生に1回まで)。起きる年は3年のどこかをランダム
 const KAIKA_P = 0.05;
+// 浪人: 1年=2回転。その1年で成績(同学年偏差値)が前年より「上がる/維持/下がる」を先に決め、2回転に割り振る。
+// 大学は本番の出来(前年と一部だけ相関)で決まるので、成績が下がっても良い大学・上がっても下の大学はありうる
+let RONIN_P = [[0.2, 0.6, 0.2], [0.12, 0.55, 0.33], [0.07, 0.5, 0.43]];   // 上/維持/下(1浪・2浪・3浪以上)
+let RONIN_EC = 0.7;   // 本番の出来の前年との相関
+let RONIN_MAG = 1.5;  // 上がる/下がるときの幅(偏差値で 1 + 平均1.5)
+const roninK = L => Math.min(L.ronin, 3) - 1;
+let _rsd = 0; const roninSD = () => _rsd || (_rsd = stats(SIM.perYear[11]).sd);
+function roninPlan(L) {
+  const c = pickW(L.rng, RONIN_P[roninK(L)]), ex = () => 1 + Math.min(7, -Math.log(1 - L.rng()) * RONIN_MAG);
+  const dz = c === 0 ? ex() : c === 2 ? -ex() : (L.rng() * 2 - 1) * 0.8;
+  return dz * roninSD() / 10;   // 偏差値の変化 → 点数
+}
+function roninYear(L) {
+  if (!L.half) { L.rS0 = score(L); L.rPlan = roninPlan(L); L.rGoal = L.rS0 + L.rPlan; }
+  const off = i => (i === ENG && !engOn(L)) || (L.drop && L.drop.includes(i));
+  const s0 = score(L), want = L.half ? L.rGoal - s0 : L.rPlan / 2;   // 2回転目で予定の偏差値にぴったり合わせる
+  const nz = L.vals.map(() => gauss(L.rng) * 2.5), nm = mean(nz.filter((x, i) => !off(i)));
+  const mk = d => L.vals.map((v, i) => off(i) ? 0 : clamp(Math.round(v + d + nz[i] - nm), 0, VMAX) - v);
+  let d = want, gains = mk(d);
+  for (let it = 0; it < 4; it++) { const t = L.vals.slice(); L.vals = L.vals.map((v, i) => v + gains[i]); const got = score(L) - s0; L.vals = t; d += want - got; gains = mk(d); }
+  const tiers = gains.map((g, i) => off(i) ? -1 : g <= 0 ? 0 : g <= 2 ? 1 : g <= 4 ? 2 : g <= 6 ? 3 : 4);
+  return { tiers, gains, rush: null, bloom: false, awake: false, kaika: false, best: Math.max(...tiers) };
+}
 const SELF_P = 0.02;   // 塾に行かなかった子が、小4〜小6の各年に「独学覚醒」する確率(塾より伸びる)
 const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
 const topK = (a, k) => a.slice().sort((x, y) => y - x).slice(0, k);
@@ -64,7 +87,7 @@ const g5 = (L, i) => isHS(L) ? G5[i] : i;
 // 高1のはじめに理科を物理・化学に、社会を歴史・地理・公民に分ける
 function splitHS(L) {
   if (isHS(L)) return; const v = L.vals, n = () => Math.round(gauss(L.rng) * 4);
-  L.vals = [v[0], v[1], v[2], v[3] + n(), v[3] + n(), v[4] + n(), v[4] + n(), v[4] + n()].map(x => clamp(x, 0, 100));
+  L.vals = [v[0], v[1], v[2], v[3] + n(), v[3] + n(), v[4] + n(), v[4] + n(), v[4] + n()].map(x => clamp(x, 0, VMAX));
   L.subj = HS_SUBJ.slice();
 }
 const engOn = L => L.vals[ENG] > 0;
@@ -102,7 +125,13 @@ function overGain(L, t, raw, bloom, v) {
   const below = Math.max(0, 100 - v), x = (g - below) * TD.k * Math.pow((VMAX - Math.max(v, 100)) / (VMAX - 100), TD.p);
   return below + Math.floor(x) + (L.rng() < x - Math.floor(x) ? 1 : 0);
 }
-const noisy = (L, rng) => L.vals.map(x => clamp(x + gauss(rng) * 4 * (x <= 100 ? 1 : (VMAX - x) / (VMAX - 100)), 0, VMAX));
+// 本番のブレ。浪人の受け直しは前年の当日の出来(得意不得意)を一部引き継ぐ
+const noisy = (L, rng) => {
+  if (!L.ronin || !L.nz) L.nz = L.vals.map(() => gauss(rng) * 4);
+  if (L.ronin) L.nz = L.nz.map(x => x * RONIN_EC + gauss(rng) * 4 * Math.sqrt(1 - RONIN_EC * RONIN_EC));
+  const e = L.nz;
+  return L.vals.map((x, i) => clamp(x + e[i] * (x <= 100 ? 1 : (VMAX - x) / (VMAX - 100)), 0, VMAX));
+};
 function stageMul(L) {
   let m = STAGE[L.year];
   if (L.juku && L.year >= 3 && L.year <= 5) m *= JUKU[L.juku].mul;
@@ -114,6 +143,7 @@ const halfOn = L => L.year >= 6;              // 中学・高校は前期・後�
 const stepOf = L => L.year < 6 ? L.year : 6 + (L.year - 6) * 2 + (L.half || 0);
 const STEP_N = 18;
 function rollYear(L) {
+  if (L.ronin) return roninYear(L);
   let awake = false; if (L.juku === "none" && L.year >= 3 && L.year <= 5 && (L.half || 0) === 0 && L.rng() < SELF_P) { L.juku = "self"; awake = true; }
   let kaika = false;
   if (!L.kaika && (L.half || 0) === 0) {
@@ -508,13 +538,13 @@ function paintPlate(i, animate) {
   const bar = el.querySelector(".gauge i"); bar.style.width = (v / VMAX * 100) + "%"; bar.style.background = col;
   if (animate) { ve.classList.remove("bump"); void ve.offsetWidth; ve.classList.add("bump"); if (changed) { ge.classList.remove("pop"); void ge.offsetWidth; ge.classList.add("pop"); } }
 }
-const yrLabel = L => YEARS[Math.min(L.year, 11)] + (halfOn(L) && L.year < 12 ? (L.half ? " 後期" : " 前期") : "");
+const yrLabel = L => (L.ronin && L.year >= 11 ? `浪人${L.ronin}年目` : YEARS[Math.min(L.year, 11)]) + (halfOn(L) && L.year < 12 ? (L.half ? " 後期" : " 前期") : "");
 function paintHud() { $("yrMain").textContent = yrLabel(L); $("spinSub").textContent = yrLabel(L); paintRail(); }
 function paintScore(delta) {
   const s = score(L); $("score").textContent = s.toFixed(1);
-  const d = $("delta"); if (delta != null) { d.textContent = `+${delta.toFixed(1)}`; d.classList.add("show"); setTimeout(() => d.classList.remove("show"), 1200); }
+  const d = $("delta"); if (delta != null) { d.textContent = (delta < 0 ? "−" : "+") + Math.abs(delta).toFixed(1); d.classList.add("show"); setTimeout(() => d.classList.remove("show"), 1200); }
   const S = SIM;
-  if (L.scoreHist.length) { const f = topFrac(S.perYear[L.scoreHist.length - 1], s); L.rankName = rankOf(f); $("rank").innerHTML = `${L.rankName} <small>(上位 ${pctTxt(f)})</small>`; }
+  if (L.scoreHist.length) { const f = topFrac(S.perYear[Math.min(11, L.scoreHist.length - 1)], s); L.rankName = rankOf(f); $("rank").innerHTML = `${L.rankName} <small>(上位 ${pctTxt(f)})</small>`; }
   else $("rank").textContent = "—";
 }
 function pctTxt(f) { const p = f * 100; return p < 1 ? `${p.toFixed(2)}<small>%</small>` : p < 10 ? `${p.toFixed(1)}<small>%</small>` : `${Math.round(p)}<small>%</small>`; }
@@ -650,7 +680,7 @@ async function spin() {
     if (t === 6 && blackRoll) { c.className = "cell t1 landed hold"; setNum(c, "+" + Math.floor(L.rng() * 3)); Sound.stop(1, k); hidden.push(i); }
     else if (t === 6) { c.className = "cell t6 landed"; setNum(c, "+" + o.gains[i]); floatUp(c, o.gains[i], 6); Sound.stop(6, k); party("rainbow", centerOf(c)); await wait(400); }
     else {
-      c.className = `cell t${t} landed`; setNum(c, t === 0 ? "±0" : "+" + o.gains[i]); floatUp(c, o.gains[i], t);
+      c.className = `cell t${t} landed${o.gains[i] < 0 ? " down" : ""}`; setNum(c, o.gains[i] < 0 ? "−" + (-o.gains[i]) : t === 0 ? "±0" : "+" + o.gains[i]); floatUp(c, o.gains[i], t);
       Sound.stop(t, k);
       const p = centerOf(c);
       if (t === 4) { FX.burst(p.x, p.y, { n: 22, colors: REDS, speed: 300, life: .6 }); FX.ring(p.x, p.y, "#ff3b52", 90, 6); }
@@ -738,7 +768,7 @@ async function climb(lr, seq, target, nRows, msg) {
 function setNum(c, t) { c.innerHTML = `<span class="num">${t}</span>`; }
 function floatUp(c, g, t) {
   if (!g || U.fast) return; const r = c.getBoundingClientRect(), d = document.createElement("div");
-  d.className = "dUp t" + t; d.textContent = "+" + g; d.style.left = (r.left + r.width / 2) + "px"; d.style.top = r.top + "px";
+  d.className = "dUp t" + t + (g < 0 ? " neg" : ""); d.textContent = g < 0 ? "−" + (-g) : "+" + g; d.style.left = (r.left + r.width / 2) + "px"; d.style.top = r.top + "px";
   document.body.appendChild(d); setTimeout(() => d.remove(), 1000);
 }
 function popYear() { const y = $("yrMain"); y.classList.remove("pop"); void y.offsetWidth; y.classList.add("pop"); }
@@ -1082,18 +1112,10 @@ async function sitExam(title, parts, v) {
   await sleep(1100);
   return avg;
 }
-async function univExam() {
-  await examDay(L.route === "n" ? "共通テスト" : "私立入試");
-  show("scrExam");
-  const t = L.track, r = L.route || "p", v = noisy(L, L.rng), parts = EXAM[r][t];
-  for (const k of Object.keys(parts)) {
-    const avg = await sitExam(r === "n" ? k : "私立 一般入試", parts[k], v);
-    if (r === "n" && k === "共通テスト") { await cutin(avg >= 80 ? "共通テスト 大成功" : avg >= 65 ? "共通テスト 手ごたえあり" : "共通テスト 苦戦", avg >= 80 ? "このまま二次へ" : "二次で取り返す", avg >= 80 ? "gold" : "red", 1000, true); }
-  }
-  const S = SIM, ex = routeScore(v, t, r), lad = L.ladder;
-  const hsH = L.hs ? L.hs.h : 45, q = ex >= VMAX - 1e-6 ? 0 : uFrac(S.exam[t][r], ex, L.rng), z = 50 - 10 * normInv(Math.min(.9999, Math.max(.0001, q)));   // 偏差値は順位から(上側が伸びすぎないように)
-  // 同学年の中での位置 → その位置の偏差値 → 選んだ側(国公立/私立)で届くいちばん上の大学
-  // 狙える偏差値が大学の範囲なら、その偏差値以下でいちばん上の大学。低すぎるときだけ同学年の順位で短大・専門・就職へ
+// 本番の点数 → 同学年での順位 → 届く大学(演出なしの計算部分。浪人のシミュレーションでも使う)
+function placeOf(L, v) {
+  const S = SIM, t = L.track, r = L.route || "p", ex = routeScore(v, t, r), lad = L.ladder;
+  const hsH = L.hs ? L.hs.h : 45, q = ex >= VMAX - 1e-6 ? 0 : uFrac(S.exam[t][r], ex, L.rng), z = 50 - 10 * normInv(Math.min(.9999, Math.max(.0001, q)));
   const g0 = destOf(lad, q), h0 = lad[g0].univ ? lad[g0].h : 33, tH = correctH(h0, hsH), fixed = tH !== h0;
   let gi = g0; if (fixed) { const k = lad.findIndex(x => x.univ && x.h <= tH); gi = tH < 36 || k < 0 ? Math.max(g0, lad.findIndex(x => !x.univ)) : k; }
   const want = r === "n" ? "n" : "p";
@@ -1103,7 +1125,17 @@ async function univExam() {
     if (r === "n" && (di < 0 || lad[di].h < lad[gi].h - 6)) { fell = true; di = lad.findIndex((x, i) => i >= gi && x.k === "p"); }
     if (di < 0) di = gi;
   }
-  const dest = lad[di];
+  return { ex, lad, hsH, q, z, h0, tH, fixed, gi, di, fell, dest: lad[di] };
+}
+async function univExam() {
+  await examDay(L.route === "n" ? "共通テスト" : "私立入試");
+  show("scrExam");
+  const t = L.track, r = L.route || "p", v = noisy(L, L.rng), parts = EXAM[r][t];
+  for (const k of Object.keys(parts)) {
+    const avg = await sitExam(r === "n" ? k : "私立 一般入試", parts[k], v);
+    if (r === "n" && k === "共通テスト") { await cutin(avg >= 80 ? "共通テスト 大成功" : avg >= 65 ? "共通テスト 手ごたえあり" : "共通テスト 苦戦", avg >= 80 ? "このまま二次へ" : "二次で取り返す", avg >= 80 ? "gold" : "red", 1000, true); }
+  }
+  const { ex, lad, hsH, q, z, h0, tH, fixed, di, fell, dest } = placeOf(L, v);
   $("examH").textContent = "合格発表";
   $("examMsg").innerHTML = `全国の${t === "bun" ? "文系" : "理系"}受験生での偏差値 <b style="font-family:var(--f-num);color:var(--gold)">${z.toFixed(1)}</b><br><span style="font-size:12px;color:#9aa6c4">${esc(L.hs ? L.hs.n : "高校")}（偏差値${hsH}）の進学実績と本番の出来${fixed ? `から見て離れすぎていたため、届く大学の偏差値を ${h0.toFixed(1)} → <b style="color:var(--gold)">${tH.toFixed(1)}</b> に補正` : "の範囲内"}</span>`;
   await sleep(900);
@@ -1145,7 +1177,8 @@ function titleFor(dest, z) {
 }
 function finish(dest, di, q, z) {
   const lad = L.ladder, one = oneIn(dest.pp), T = TYPES[L.type], title = titleFor(dest, z);
-  const lives = store.get("lives", 0) + 1; store.set("lives", lives); zkAdd(dest);
+  const lives = L.ronin ? store.get("lives", 1) : store.get("lives", 0) + 1; if (!L.ronin) store.set("lives", lives); zkAdd(dest); L.lastDest = dest;
+  $("copyBtn").textContent = `浪人する（${(L.ronin || 0) + 1}浪目へ）`;
   const best = store.get("best", null);
   if (!best || dest.pp < best.p) store.set("best", { n: dest.n, p: dest.pp, one });
   let above = null; for (let i = di - 1; i >= 0; i--) if (lad[i].k === dest.k || !dest.univ) { above = lad[i]; break; }
@@ -1165,11 +1198,11 @@ function finish(dest, di, q, z) {
       <div class="rc-brush"></div>
       <div class="rc-top"><span class="rc-logo">学歴スロット</span><span class="rc-life">${L.hard ? "ハード ・ " : L.mode === "easy" ? "イージー ・ " : ""}${lives}回目の人生</span></div>
       <div class="rc-hero"><div class="rc-crest" data-r="${rkL}"><i>${rkL}</i></div>
-        <div class="rc-tt"><div class="rc-title">${esc(title)}</div><div class="rc-who">${esc(L.name)}<em>${L.track === "bun" ? "文系" : "理系"}</em><em>${esc(L.pref)}</em></div></div></div>
+        <div class="rc-tt"><div class="rc-title">${esc(title)}</div><div class="rc-who">${esc(L.name)}${L.ronin ? `<em class="rc-ronin">${L.ronin}浪</em>` : ""}<em>${L.track === "bun" ? "文系" : "理系"}</em><em>${esc(L.pref)}</em></div></div></div>
       <div class="stamp" id="stamp">${!dest.univ ? "進路<br>決定" : L.fell ? "併願<br>合格" : "合格"}</div>
     </div>
     <div class="rc-dest">${esc(dest.n)}<small>${[kind, hTag].filter(Boolean).join(" ・ ")}</small></div>
-    <div class="rc-nums"><div><span>同学年偏差値</span><b>${z.toFixed(1)}</b></div><div><span>${esc(L.pref)}の同い年で</span><b>${fmt(one)}<small>人に1人</small></b></div></div>
+    <div class="rc-nums"><div><span>同学年偏差値</span><b>${z.toFixed(1)}</b>${L.ronin && L.rS0 != null ? (d => `<small class="rc-dz ${d >= 0 ? "up" : "dn"}">成績 前年比 ${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}</small>`)((score(L) - L.rS0) * 10 / roninSD()) : ""}</div><div><span>${esc(L.pref)}の同い年で</span><b>${fmt(one)}<small>人に1人</small></b></div></div>
     <div class="rc-mid">${radar}<div class="rc-tbl">${L.subj.map((s, i) => { const [, g, c] = gradeOf(L.vals[i]); return `<div><span>${s}</span><b style="color:${c}">${g}</b><i>${L.vals[i]}</i></div>`; }).join("")}</div></div>
     <div class="rc-path">${row("中学", L.jh, `地元の公立中学校`, L.jhTook ? "中受は不合格" : "")}${row("高校", L.hs, "—")}<div class="rc-row"><em>${dest.univ ? "大学" : "進路"}</em><b>${esc(dest.n)}</b><span>${dest.univ ? hTag.replace("偏差値 ", "偏差値") : ""}</span></div></div>
     <div class="rc-sum"><span class="rc-k">18回の通算</span><b>${L.gold}</b><span>金</span><b>${L.rainbow}</b><span>覚醒</span><b>${(q * 100).toFixed(q < 0.01 ? 2 : 1)}<small>%</small></b><span>上位</span></div>
@@ -1232,7 +1265,17 @@ document.querySelectorAll("[data-zt]").forEach(b => b.addEventListener("click", 
 $("zkPref").addEventListener("change", zkPaint);
 zkCount();
 $("againBtn").addEventListener("click", () => { Sound.pick(); paintTitle(); show("scrTitle"); });
-$("copyBtn").addEventListener("click", async () => { try { await navigator.clipboard.writeText(U.result); toast("コピーしました"); } catch { toast("コピーできませんでした"); } });
+// 浪人: 高3の後期のあとに1年(2回転)を足して、同じ文理・国私で受け直す
+$("copyBtn").addEventListener("click", () => { if (!L || U.busy) return; Sound.pick(); startRonin(); });
+async function startRonin() {
+  L.ronin = (L.ronin || 0) + 1; L.year = 11; L.half = 0; L.rush = 0; L.fell = false;
+  L.lamps[16] = L.lamps[17] = null; L.rushYears[16] = L.rushYears[17] = false;
+  $("app").dataset.tint = ""; $("cab").classList.remove("rush");
+  show("scrSlot"); buildReels(); for (let i = 0; i < L.vals.length; i++) paintPlate(i, false); paintHud(); paintScore();
+  const k = roninK(L);
+  await cutin(`浪人${L.ronin}年目`, ["もう1年、勝負する", "まだ終われない", "背水の陣"][k], k ? "red" : "gold", 1400, true);
+  marquee(`${L.lastDest ? L.lastDest.n : "進路"}をけって浪人${L.ronin}年目`, k ? "" : "gold");
+}
 
 /* ================= 確率と出典 ================= */
 let sheetTrack = "bun";
