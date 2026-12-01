@@ -1080,6 +1080,8 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .hv-nav span{font-size:12px;color:#9fb0cc}
 .card.rc.slide.in{animation:hvSlide .32s ease-out}@keyframes hvSlide{from{transform:translateX(var(--sx));opacity:.2}to{transform:none;opacity:1}}
 .card.rc.slide.in>*{animation:none!important;opacity:1!important}
+/* 合格発表スキップは画面の下・中央(親の拡大縮小に影響されないようbody直下に置く) */
+body>.g-skip{right:auto;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));padding:12px 28px;z-index:80}
 </style>
 
 <div class="app" id="app">

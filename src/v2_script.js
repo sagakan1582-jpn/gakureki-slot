@@ -865,7 +865,7 @@ const G_ORDER = "FEDCBAS";
 function gTap() { if (U.fast) return wait(60); return new Promise(r => $("scrGacha").addEventListener("pointerdown", e => { e.preventDefault(); r(); }, { once: true })); }
 let G_ROWS = null;
 const G_RGB = { F: "255,255,255", E: "220,230,255", D: "62,199,255", C: "69,224,122", B: "255,59,82", A: "255,201,60", S: "255,125,233" };
-let gSkip = false;
+let gSkip = false; document.body.appendChild($("gSkip"));
 async function flyUp(kind, target, fi) {
   const rows = G_ROWS; G_ROWS = null; const fly = $("gFly"), pl = $("gPlane"), sc = $("scrGacha");
   if (!rows || rows.length < 3 || U.fast) return;
