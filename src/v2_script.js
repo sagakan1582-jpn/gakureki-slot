@@ -1010,15 +1010,20 @@ async function juniorStage() {
   schoolLine(); marquee(L.jh ? `${L.jh.n}に入学` : "地元の中学に入学"); show("scrSlot"); paintHud();
 }
 
+// 名前が違う系列高校(確認済み)。慶應義塾中等部は男子→慶應義塾高校、女子→慶應義塾女子高校
+const SIS_FIX = { "慶應義塾中等部": [["神奈川県", "慶應義塾高校"], ["東京都", "慶應義塾女子高校"]], "関西大学中等部": "関西大学高等部", "福山中学校": "福山市立福山高校" };
+const SIS_PRE = new Set(["勝田中等教育学校", "伊奈学園中学校", "国府台女子学院中学部", "志学館中等部", "早稲田大学系属早稲田実業学校中等部", "早稲田大学高等学院中学部", "青山学院中等部", "玉川聖学院中等部", "玉川学園中学部", "自由学園中等部", "慶應義塾湘南藤沢中等部", "捜真女学校中学部", "相模女子大学中学部", "北陸中学校", "駿台甲府中学校", "関西学院千里国際中等部", "関西学院中学部", "親和中学校", "智辯学園奈良カレッジ中学部", "清心中学校", "山陽女学園中等部", "宇部フロンティア大学付属中学校", "純心中学校", "志學館中等部", "神村学園中等部"]);
 function sisterHS(jh) {
   // 中高一貫: 同じ名前の高校があれば内部進学
   const hs = SCH.hs[jh.pref], k1 = jh.n.replace(/中学校$|中等教育学校$|中等部$|中学部$|中学$/, ""), k2 = k1.replace(/(高等学校|高校)?(附属|付属)$/, "");
+  const by = (p, n) => (SCH.hs[p] || []).find(s => s.n === n);
+  const fix = SIS_FIX[jh.n]; if (fix) { const r = typeof fix === "string" ? by(jh.pref, fix) : by(...fix[L && L.sex === "f" ? 1 : 0]); if (r) return r; }
   const f = hs.find(s => s.n === jh.n) || hs.find(s => s.n === k1 + "高校") || hs.find(s => s.n === k2 + "高校")
-    || hs.find(s => s.n.startsWith(k1) && s.t === jh.t);
+    || (SIS_PRE.has(jh.n) ? hs.find(s => s.n.startsWith(k1) && s.t === jh.t) : null);   // 前方一致は確認済みの学校だけ(武蔵→武蔵野大学 のような誤りを防ぐ)
   if (f) return f;
   // 高校から募集しない一貫校は高校の偏差値が出ないので、中学の偏差値から推定する
   if (/^(横浜国立大学|千葉大学|埼玉大学|福岡教育大学)/.test(jh.n)) return null;   // 附属高校がない
-  return { n: (k2 || k1) + "高校", t: jh.t, h: Math.min(78, jh.h + 4), g: jh.g, pref: jh.pref, est: true };
+  return { n: /中等教育学校$/.test(jh.n) ? jh.n + "（後期課程）" : (k2 || k1) + "高校", t: jh.t, h: Math.min(78, jh.h + 4), g: jh.g, pref: jh.pref, est: true };
 }
 async function highStage() {
   const P = DATA.pref[L.pref];
