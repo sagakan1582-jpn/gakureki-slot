@@ -1053,6 +1053,23 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .rc .rc-tbl b{min-width:20px;letter-spacing:-.04em}
 .rc .rc-tbl i{min-width:28px}
 .rc-dz{display:block;font-size:11px;font-weight:700;margin-top:2px}.rc-dz.up{color:#1f8a4c}.rc-dz.dn{color:#c0392b}
+.t-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#hsBack{display:none}#scrResult.viewing #hsBack{display:block}#scrResult.viewing #againBtn,#scrResult.viewing .row-btns{display:none}
+.hs-note{font-size:12px;color:#9fb0cc;margin:0}
+.hs-list{overflow:auto;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+.hs-row{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;text-align:left;background:#0d1a33;border:1px solid #24345a;border-left:4px solid #6b7a99;border-radius:6px;padding:8px 10px;color:#e8eefc;font:inherit;cursor:pointer}
+.hs-row b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs-d{grid-row:1/3;font-size:12px;color:#9fb0cc;display:flex;flex-direction:column;justify-content:center;min-width:64px}.hs-d small{font-size:10px}
+.hs-w{font-size:11px;color:#9fb0cc}
+.hs-row[data-rk=rainbow]{border-left-color:#ff5ad1;background:linear-gradient(90deg,rgba(255,90,209,.18),#0d1a33 40%)}
+.hs-row[data-rk=gold]{border-left-color:#ffc93c}.hs-row[data-rk=red]{border-left-color:#e2504a}.hs-row[data-rk=green]{border-left-color:#3fbf7f}.hs-row[data-rk=blue]{border-left-color:#4a8be2}
+.hs-empty{color:#9fb0cc;text-align:center;margin:24px 0}
+.zk-c.got[data-k]{cursor:pointer}.zk-c.rec{box-shadow:inset 0 0 0 1px rgba(255,201,60,.55)}.zk-c.rec b::after{content:"📄";font-size:10px;margin-left:4px}
+#scrTitle .t-foot{flex-direction:column;align-items:stretch;gap:10px;margin-top:14px}
+#scrTitle .mode-seg{order:1;width:100%}#scrTitle .mode-seg button{flex:1;white-space:nowrap;font-size:13px;padding:10px 4px}
+#scrTitle .t-btns{order:2;display:grid;grid-template-columns:1fr 1fr;gap:8px}#scrTitle .t-btns .zk-btn{width:100%;padding:10px 8px;white-space:nowrap}
+#scrTitle .t-left{order:3;flex-direction:row;justify-content:center;align-items:center;gap:14px}#scrTitle .t-left .tiny{white-space:nowrap}
+#scrTitle #ttBest{text-align:center}
 </style>
 
 <div class="app" id="app">
@@ -1087,7 +1104,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
     </form>
     <div class="t-foot">
       <div class="t-left"><span class="tiny" id="ttLife">1回目の人生</span><button class="link" type="button" data-open-sheet>確率と出典</button></div>
-      <button class="zk-btn" type="button" id="zkBtn">📖 図鑑 <span id="zkCount"></span></button>
+      <div class="t-btns"><button class="zk-btn" type="button" id="zkBtn">📖 図鑑 <span id="zkCount"></span></button><button class="zk-btn" type="button" id="hsBtn">🗂 記録</button></div>
       <div class="mode-seg" role="group" aria-label="モード"><button type="button" data-mode-btn="easy">イージー</button><button type="button" data-mode-btn="normal">ノーマル</button><button type="button" data-mode-btn="hard">ハード</button></div>
     </div>
     <p class="tiny" id="ttBest"></p>
@@ -1175,6 +1192,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
       <button class="btn-sub" type="button" data-open-sheet>確率と出典</button>
     </div>
     <button class="btn-main" id="againBtn" type="button">もう一度生まれる</button>
+    <button class="btn-main" id="hsBack" type="button">記録一覧にもどる</button>
   </section>
 </div>
 
@@ -1183,6 +1201,11 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
   <div class="zk-tabs" role="tablist"><button type="button" data-zt="u" aria-selected="true">大学</button><button type="button" data-zt="h">高校</button><button type="button" data-zt="j">中学</button></div>
   <div class="zk-bar"><select id="zkPref" aria-label="都道府県"></select><span id="zkProg"></span></div>
   <div id="zkBody"></div>
+</div></div>
+<div class="ov" id="hsOv" role="dialog" aria-modal="true" aria-label="記録"><div class="panel zk hs">
+  <div class="zk-head"><h2>記録</h2><button class="icon-btn" type="button" id="hsClose" aria-label="閉じる">×</button></div>
+  <p class="hs-note">このブラウザに最新100件まで保存されます。タップで結果画面を見返せます。図鑑で📄のついた学校を押しても見られます。</p>
+  <div id="hsBody" class="hs-list"></div>
 </div></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="確率と出典"><div class="panel" id="panel"></div></div>
 <div class="flash" id="flash"></div>
@@ -2417,6 +2440,8 @@ function finish(dest, di, q, z) {
   const rar = rk === "rainbow" ? 2 : rk === "gold" ? 1 : 0;
   [...$("card").children].forEach((el, i) => el.style.setProperty("--i", i)); $("cardAfter").style.setProperty("--i", $("card").children.length); $("card").classList.remove("in"); void $("card").offsetWidth; $("card").classList.add("in"); Sound.cardIn(rar);
   setTimeout(() => { $("stamp").classList.add("on"); const p = centerOf($("stamp")); if (rar) party(rar === 2 ? "rainbow" : "gold", p); else { Sound.stamp(); FX.burst(p.x, p.y, { n: 30, colors: REDS, speed: 300 }); } }, 950);
+  histAdd({ t: Date.now(), m: L.mode, n: dest.n, nm: L.name, lv: lives, r: L.ronin || 0, rk, k: { u: dest.univ ? dest.n : null, h: L.hs ? L.hs.pref + "|" + L.hs.n : null, j: L.jh ? L.jh.pref + "|" + L.jh.n : null }, html: $("card").innerHTML, af: $("cardAfter").innerHTML });
+  U.viewing = false; $("scrResult").classList.remove("viewing");
   const pips = [...$("card").querySelectorAll("#pips i")], n = L.talent + 1;
   pips.forEach((el, i) => setTimeout(() => { if (i < n) { el.classList.add("lit"); Sound.pip(i, i === n - 1, n >= 5); if (i === n - 1) { const p = centerOf(el); FX.burst(p.x, p.y, { n: n >= 5 ? 50 : 20, colors: n >= 6 ? RAINBOW : GOLDS, speed: 300 }); $("pipN").classList.add("on"); } } }, 1500 + i * 220));
 }
@@ -2445,13 +2470,13 @@ function zkPaint() {
   else items = (zkTab === "h" ? SCH.hs[pref] : SCH.jh[pref]).map(s => ({ key: s.pref + "|" + s.n, n: s.n, h: s.h, sub: typeLabel(s.pref, s) }));
   items.sort((a, b) => b.h - a.h);
   const got = zkTab === "u" ? z.u : zkTab === "h" ? z.h : z.j;
-  const have = items.filter(x => got[x.key]).length;
+  const have = items.filter(x => got[x.key]).length, zk = zkKey(), hk = new Set(store.get("hist", []).filter(e => zkOf(e.m) === zk).map(e => e.k ? e.k[zkTab] : zkTab === "u" ? e.n : null));
   $("zkProg").textContent = `${zkTab === "u" ? "全国" : pref}　${have} / ${items.length}`;
   $("zkBody").innerHTML = [..."SABCDEF"].map(r => {
     const xs = items.filter(x => (x.r || zkRank(zkTab, x.h)) === r); if (!xs.length) return "";
     const g = xs.filter(x => got[x.key]).length;
     return `<section class="zk-sec" data-r="${r}"><h3><span class="zk-r" data-r="${r}">${r}</span>${g} / ${xs.length}<small>偏差値${r === "F" ? ZK_TH[zkTab][5] + "未満" : ZK_TH[zkTab]["SABCDE".indexOf(r)] + "以上"}</small></h3><div class="zk-grid">` +
-      xs.map(x => got[x.key] ? `<div class="zk-c got"><b>${esc(x.n)}${zkLast && zkLast[zkTab] === x.key ? '<span class="zk-new">NEW</span>' : ""}</b><small>${esc(x.sub)}・偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}・${got[x.key]}回</small></div>` : `<div class="zk-c"><b>？？？</b><small>偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}</small></div>`).join("") + "</div></section>";
+      xs.map(x => got[x.key] ? `<div class="zk-c got${hk.has(x.key) ? " rec" : ""}" data-k="${esc(x.key)}"><b>${esc(x.n)}${zkLast && zkLast[zkTab] === x.key ? '<span class="zk-new">NEW</span>' : ""}</b><small>${esc(x.sub)}・偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}・${got[x.key]}回</small></div>` : `<div class="zk-c"><b>？？？</b><small>偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}</small></div>`).join("") + "</div></section>";
   }).join("");
   $("zkBody").scrollTop = 0;
 }
@@ -2463,6 +2488,36 @@ $("zkOv").addEventListener("click", e => { if (e.target.id === "zkOv") $("zkOv")
 document.querySelectorAll("[data-zt]").forEach(b => b.addEventListener("click", () => { zkTab = b.dataset.zt; zkPaint(); }));
 $("zkPref").addEventListener("change", zkPaint);
 zkCount();
+/* ---- 記録(結果画面をブラウザに保存して見返す) ---- */
+const HIST_MAX = 100;
+function histAdd(e) { const h = store.get("hist", []); h.unshift(e); while (h.length > HIST_MAX) h.pop(); store.set("hist", h); if (store.get("hist", []).length !== h.length) { h.length = Math.max(1, Math.floor(h.length / 2)); store.set("hist", h); } }   // 容量オーバー時は古いものから半分消す
+const MODE_JP = { easy: "イージー", normal: "ノーマル", hard: "ハード" };
+let hsFilter = null;   // 図鑑から開いたときの絞り込み { tab, key, n }
+const histMatch = (e, f) => !f || (zkOf(e.m) === f.zk && (e.k ? e.k[f.tab] === f.key : f.tab === "u" && e.n === f.key));
+function histOpen(f = hsFilter) {
+  hsFilter = f;
+  const all = store.get("hist", []), h = all.map((e, i) => [e, i]).filter(([e]) => histMatch(e, f)), d = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`; };
+  $("hsOv").querySelector("h2").textContent = f ? f.n + " の記録" : "記録";
+  $("hsBody").innerHTML = h.length ? h.map(([e, i]) => `<button type="button" class="hs-row" data-hi="${i}" data-rk="${e.rk}"><span class="hs-d">${d(e.t)}<small>${MODE_JP[e.m] || ""}</small></span><b>${esc(e.n)}</b><span class="hs-w">${esc(e.nm)}${e.r ? ` ・ ${e.r}浪` : ""} ・ ${e.lv}回目</span></button>`).join("") : `<p class="hs-empty">${f ? "この学校の結果画面は残っていません（記録機能を入れる前のプレイは保存されていません）。" : "まだ記録がありません。1回遊ぶと、ここに結果画面が残ります。"}</p>`;
+  $("hsOv").classList.add("on");
+}
+function histView(i) {
+  const e = store.get("hist", [])[i]; if (!e) return;
+  $("hsOv").classList.remove("on"); $("zkOv").classList.remove("on"); U.viewing = true;
+  $("card").className = "card rc"; $("card").innerHTML = e.html; $("cardAfter").innerHTML = e.af || "";
+  $("card").querySelector("#stamp")?.classList.add("on"); $("card").querySelectorAll("#pips i[data-on='1']").forEach(x => x.classList.add("lit")); $("card").querySelector("#pipN")?.classList.add("on");
+  $("scrResult").dataset.rk = e.rk; $("scrResult").classList.add("viewing"); $("app").dataset.tint = "";
+  [...$("card").children].forEach((el, k) => el.style.setProperty("--i", k)); void $("card").offsetWidth; $("card").classList.add("in");
+  show("scrResult");
+}
+$("hsBtn").addEventListener("click", () => { Sound.pick(); histOpen(null); });
+// 図鑑で取った学校を押すと、その学校に行けたときの結果画面
+$("zkBody").addEventListener("click", e => { const c = e.target.closest(".zk-c.got[data-k]"); if (!c) return; Sound.pick();
+  const f = { tab: zkTab, key: c.dataset.k, n: c.querySelector("b").firstChild.textContent, zk: zkKey() }, all = store.get("hist", []), hit = all.map((x, i) => i).filter(i => histMatch(all[i], f));
+  if (hit.length === 1) { hsFilter = f; histView(hit[0]); } else histOpen(f); });
+$("hsClose").addEventListener("click", () => $("hsOv").classList.remove("on"));
+$("hsOv").addEventListener("click", e => { const b = e.target.closest("[data-hi]"); if (b) { Sound.pick(); histView(+b.dataset.hi); } else if (e.target.id === "hsOv") $("hsOv").classList.remove("on"); });
+$("hsBack").addEventListener("click", () => { Sound.pick(); U.viewing = false; $("scrResult").classList.remove("viewing"); paintTitle(); show("scrTitle"); if (hsFilter) { $("zkOv").classList.add("on"); const f = hsFilter, all = store.get("hist", []); if (all.filter(e => histMatch(e, f)).length > 1) histOpen(f); } else histOpen(null); });
 $("againBtn").addEventListener("click", () => { Sound.pick(); paintTitle(); show("scrTitle"); });
 // 浪人: 高3の後期のあとに1年(2回転)を足して、同じ文理・国私で受け直す
 $("copyBtn").addEventListener("click", () => { if (!L || U.busy) return; Sound.pick(); startRonin(); });

@@ -1223,6 +1223,8 @@ function finish(dest, di, q, z) {
   const rar = rk === "rainbow" ? 2 : rk === "gold" ? 1 : 0;
   [...$("card").children].forEach((el, i) => el.style.setProperty("--i", i)); $("cardAfter").style.setProperty("--i", $("card").children.length); $("card").classList.remove("in"); void $("card").offsetWidth; $("card").classList.add("in"); Sound.cardIn(rar);
   setTimeout(() => { $("stamp").classList.add("on"); const p = centerOf($("stamp")); if (rar) party(rar === 2 ? "rainbow" : "gold", p); else { Sound.stamp(); FX.burst(p.x, p.y, { n: 30, colors: REDS, speed: 300 }); } }, 950);
+  histAdd({ t: Date.now(), m: L.mode, n: dest.n, nm: L.name, lv: lives, r: L.ronin || 0, rk, k: { u: dest.univ ? dest.n : null, h: L.hs ? L.hs.pref + "|" + L.hs.n : null, j: L.jh ? L.jh.pref + "|" + L.jh.n : null }, html: $("card").innerHTML, af: $("cardAfter").innerHTML });
+  U.viewing = false; $("scrResult").classList.remove("viewing");
   const pips = [...$("card").querySelectorAll("#pips i")], n = L.talent + 1;
   pips.forEach((el, i) => setTimeout(() => { if (i < n) { el.classList.add("lit"); Sound.pip(i, i === n - 1, n >= 5); if (i === n - 1) { const p = centerOf(el); FX.burst(p.x, p.y, { n: n >= 5 ? 50 : 20, colors: n >= 6 ? RAINBOW : GOLDS, speed: 300 }); $("pipN").classList.add("on"); } } }, 1500 + i * 220));
 }
@@ -1251,13 +1253,13 @@ function zkPaint() {
   else items = (zkTab === "h" ? SCH.hs[pref] : SCH.jh[pref]).map(s => ({ key: s.pref + "|" + s.n, n: s.n, h: s.h, sub: typeLabel(s.pref, s) }));
   items.sort((a, b) => b.h - a.h);
   const got = zkTab === "u" ? z.u : zkTab === "h" ? z.h : z.j;
-  const have = items.filter(x => got[x.key]).length;
+  const have = items.filter(x => got[x.key]).length, zk = zkKey(), hk = new Set(store.get("hist", []).filter(e => zkOf(e.m) === zk).map(e => e.k ? e.k[zkTab] : zkTab === "u" ? e.n : null));
   $("zkProg").textContent = `${zkTab === "u" ? "全国" : pref}　${have} / ${items.length}`;
   $("zkBody").innerHTML = [..."SABCDEF"].map(r => {
     const xs = items.filter(x => (x.r || zkRank(zkTab, x.h)) === r); if (!xs.length) return "";
     const g = xs.filter(x => got[x.key]).length;
     return `<section class="zk-sec" data-r="${r}"><h3><span class="zk-r" data-r="${r}">${r}</span>${g} / ${xs.length}<small>偏差値${r === "F" ? ZK_TH[zkTab][5] + "未満" : ZK_TH[zkTab]["SABCDE".indexOf(r)] + "以上"}</small></h3><div class="zk-grid">` +
-      xs.map(x => got[x.key] ? `<div class="zk-c got"><b>${esc(x.n)}${zkLast && zkLast[zkTab] === x.key ? '<span class="zk-new">NEW</span>' : ""}</b><small>${esc(x.sub)}・偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}・${got[x.key]}回</small></div>` : `<div class="zk-c"><b>？？？</b><small>偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}</small></div>`).join("") + "</div></section>";
+      xs.map(x => got[x.key] ? `<div class="zk-c got${hk.has(x.key) ? " rec" : ""}" data-k="${esc(x.key)}"><b>${esc(x.n)}${zkLast && zkLast[zkTab] === x.key ? '<span class="zk-new">NEW</span>' : ""}</b><small>${esc(x.sub)}・偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}・${got[x.key]}回</small></div>` : `<div class="zk-c"><b>？？？</b><small>偏差値${(+x.h).toFixed(zkTab === "u" ? 1 : 0)}</small></div>`).join("") + "</div></section>";
   }).join("");
   $("zkBody").scrollTop = 0;
 }
@@ -1269,6 +1271,36 @@ $("zkOv").addEventListener("click", e => { if (e.target.id === "zkOv") $("zkOv")
 document.querySelectorAll("[data-zt]").forEach(b => b.addEventListener("click", () => { zkTab = b.dataset.zt; zkPaint(); }));
 $("zkPref").addEventListener("change", zkPaint);
 zkCount();
+/* ---- 記録(結果画面をブラウザに保存して見返す) ---- */
+const HIST_MAX = 100;
+function histAdd(e) { const h = store.get("hist", []); h.unshift(e); while (h.length > HIST_MAX) h.pop(); store.set("hist", h); if (store.get("hist", []).length !== h.length) { h.length = Math.max(1, Math.floor(h.length / 2)); store.set("hist", h); } }   // 容量オーバー時は古いものから半分消す
+const MODE_JP = { easy: "イージー", normal: "ノーマル", hard: "ハード" };
+let hsFilter = null;   // 図鑑から開いたときの絞り込み { tab, key, n }
+const histMatch = (e, f) => !f || (zkOf(e.m) === f.zk && (e.k ? e.k[f.tab] === f.key : f.tab === "u" && e.n === f.key));
+function histOpen(f = hsFilter) {
+  hsFilter = f;
+  const all = store.get("hist", []), h = all.map((e, i) => [e, i]).filter(([e]) => histMatch(e, f)), d = t => { const x = new Date(t); return `${x.getMonth() + 1}/${x.getDate()} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`; };
+  $("hsOv").querySelector("h2").textContent = f ? f.n + " の記録" : "記録";
+  $("hsBody").innerHTML = h.length ? h.map(([e, i]) => `<button type="button" class="hs-row" data-hi="${i}" data-rk="${e.rk}"><span class="hs-d">${d(e.t)}<small>${MODE_JP[e.m] || ""}</small></span><b>${esc(e.n)}</b><span class="hs-w">${esc(e.nm)}${e.r ? ` ・ ${e.r}浪` : ""} ・ ${e.lv}回目</span></button>`).join("") : `<p class="hs-empty">${f ? "この学校の結果画面は残っていません（記録機能を入れる前のプレイは保存されていません）。" : "まだ記録がありません。1回遊ぶと、ここに結果画面が残ります。"}</p>`;
+  $("hsOv").classList.add("on");
+}
+function histView(i) {
+  const e = store.get("hist", [])[i]; if (!e) return;
+  $("hsOv").classList.remove("on"); $("zkOv").classList.remove("on"); U.viewing = true;
+  $("card").className = "card rc"; $("card").innerHTML = e.html; $("cardAfter").innerHTML = e.af || "";
+  $("card").querySelector("#stamp")?.classList.add("on"); $("card").querySelectorAll("#pips i[data-on='1']").forEach(x => x.classList.add("lit")); $("card").querySelector("#pipN")?.classList.add("on");
+  $("scrResult").dataset.rk = e.rk; $("scrResult").classList.add("viewing"); $("app").dataset.tint = "";
+  [...$("card").children].forEach((el, k) => el.style.setProperty("--i", k)); void $("card").offsetWidth; $("card").classList.add("in");
+  show("scrResult");
+}
+$("hsBtn").addEventListener("click", () => { Sound.pick(); histOpen(null); });
+// 図鑑で取った学校を押すと、その学校に行けたときの結果画面
+$("zkBody").addEventListener("click", e => { const c = e.target.closest(".zk-c.got[data-k]"); if (!c) return; Sound.pick();
+  const f = { tab: zkTab, key: c.dataset.k, n: c.querySelector("b").firstChild.textContent, zk: zkKey() }, all = store.get("hist", []), hit = all.map((x, i) => i).filter(i => histMatch(all[i], f));
+  if (hit.length === 1) { hsFilter = f; histView(hit[0]); } else histOpen(f); });
+$("hsClose").addEventListener("click", () => $("hsOv").classList.remove("on"));
+$("hsOv").addEventListener("click", e => { const b = e.target.closest("[data-hi]"); if (b) { Sound.pick(); histView(+b.dataset.hi); } else if (e.target.id === "hsOv") $("hsOv").classList.remove("on"); });
+$("hsBack").addEventListener("click", () => { Sound.pick(); U.viewing = false; $("scrResult").classList.remove("viewing"); paintTitle(); show("scrTitle"); if (hsFilter) { $("zkOv").classList.add("on"); const f = hsFilter, all = store.get("hist", []); if (all.filter(e => histMatch(e, f)).length > 1) histOpen(f); } else histOpen(null); });
 $("againBtn").addEventListener("click", () => { Sound.pick(); paintTitle(); show("scrTitle"); });
 // 浪人: 高3の後期のあとに1年(2回転)を足して、同じ文理・国私で受け直す
 $("copyBtn").addEventListener("click", () => { if (!L || U.busy) return; Sound.pick(); startRonin(); });

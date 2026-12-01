@@ -1053,6 +1053,23 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .rc .rc-tbl b{min-width:20px;letter-spacing:-.04em}
 .rc .rc-tbl i{min-width:28px}
 .rc-dz{display:block;font-size:11px;font-weight:700;margin-top:2px}.rc-dz.up{color:#1f8a4c}.rc-dz.dn{color:#c0392b}
+.t-btns{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#hsBack{display:none}#scrResult.viewing #hsBack{display:block}#scrResult.viewing #againBtn,#scrResult.viewing .row-btns{display:none}
+.hs-note{font-size:12px;color:#9fb0cc;margin:0}
+.hs-list{overflow:auto;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}
+.hs-row{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;column-gap:10px;text-align:left;background:#0d1a33;border:1px solid #24345a;border-left:4px solid #6b7a99;border-radius:6px;padding:8px 10px;color:#e8eefc;font:inherit;cursor:pointer}
+.hs-row b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hs-d{grid-row:1/3;font-size:12px;color:#9fb0cc;display:flex;flex-direction:column;justify-content:center;min-width:64px}.hs-d small{font-size:10px}
+.hs-w{font-size:11px;color:#9fb0cc}
+.hs-row[data-rk=rainbow]{border-left-color:#ff5ad1;background:linear-gradient(90deg,rgba(255,90,209,.18),#0d1a33 40%)}
+.hs-row[data-rk=gold]{border-left-color:#ffc93c}.hs-row[data-rk=red]{border-left-color:#e2504a}.hs-row[data-rk=green]{border-left-color:#3fbf7f}.hs-row[data-rk=blue]{border-left-color:#4a8be2}
+.hs-empty{color:#9fb0cc;text-align:center;margin:24px 0}
+.zk-c.got[data-k]{cursor:pointer}.zk-c.rec{box-shadow:inset 0 0 0 1px rgba(255,201,60,.55)}.zk-c.rec b::after{content:"📄";font-size:10px;margin-left:4px}
+#scrTitle .t-foot{flex-direction:column;align-items:stretch;gap:10px;margin-top:14px}
+#scrTitle .mode-seg{order:1;width:100%}#scrTitle .mode-seg button{flex:1;white-space:nowrap;font-size:13px;padding:10px 4px}
+#scrTitle .t-btns{order:2;display:grid;grid-template-columns:1fr 1fr;gap:8px}#scrTitle .t-btns .zk-btn{width:100%;padding:10px 8px;white-space:nowrap}
+#scrTitle .t-left{order:3;flex-direction:row;justify-content:center;align-items:center;gap:14px}#scrTitle .t-left .tiny{white-space:nowrap}
+#scrTitle #ttBest{text-align:center}
 </style>
 
 <div class="app" id="app">
@@ -1087,7 +1104,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
     </form>
     <div class="t-foot">
       <div class="t-left"><span class="tiny" id="ttLife">1回目の人生</span><button class="link" type="button" data-open-sheet>確率と出典</button></div>
-      <button class="zk-btn" type="button" id="zkBtn">📖 図鑑 <span id="zkCount"></span></button>
+      <div class="t-btns"><button class="zk-btn" type="button" id="zkBtn">📖 図鑑 <span id="zkCount"></span></button><button class="zk-btn" type="button" id="hsBtn">🗂 記録</button></div>
       <div class="mode-seg" role="group" aria-label="モード"><button type="button" data-mode-btn="easy">イージー</button><button type="button" data-mode-btn="normal">ノーマル</button><button type="button" data-mode-btn="hard">ハード</button></div>
     </div>
     <p class="tiny" id="ttBest"></p>
@@ -1175,6 +1192,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
       <button class="btn-sub" type="button" data-open-sheet>確率と出典</button>
     </div>
     <button class="btn-main" id="againBtn" type="button">もう一度生まれる</button>
+    <button class="btn-main" id="hsBack" type="button">記録一覧にもどる</button>
   </section>
 </div>
 
@@ -1183,6 +1201,11 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
   <div class="zk-tabs" role="tablist"><button type="button" data-zt="u" aria-selected="true">大学</button><button type="button" data-zt="h">高校</button><button type="button" data-zt="j">中学</button></div>
   <div class="zk-bar"><select id="zkPref" aria-label="都道府県"></select><span id="zkProg"></span></div>
   <div id="zkBody"></div>
+</div></div>
+<div class="ov" id="hsOv" role="dialog" aria-modal="true" aria-label="記録"><div class="panel zk hs">
+  <div class="zk-head"><h2>記録</h2><button class="icon-btn" type="button" id="hsClose" aria-label="閉じる">×</button></div>
+  <p class="hs-note">このブラウザに最新100件まで保存されます。タップで結果画面を見返せます。図鑑で📄のついた学校を押しても見られます。</p>
+  <div id="hsBody" class="hs-list"></div>
 </div></div>
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="確率と出典"><div class="panel" id="panel"></div></div>
 <div class="flash" id="flash"></div>
