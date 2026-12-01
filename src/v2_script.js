@@ -1293,8 +1293,12 @@ function histOpen(f = hsFilter) {
   $("hsBody").innerHTML = h.length ? h.map(([e, i]) => `<button type="button" class="hs-row" data-hi="${i}" data-rk="${e.rk}"><span class="hs-d">${d(e.t)}<small>${MODE_JP[e.m] || ""}</small></span><b>${esc(e.n)}</b><span class="hs-w">${esc(e.nm)}${e.r ? ` ・ ${e.r}浪` : ""} ・ ${e.lv}回目</span></button>`).join("") : `<p class="hs-empty">${f ? "この学校の結果画面は残っていません（記録機能を入れる前のプレイは保存されていません）。" : "まだ記録がありません。1回遊ぶと、ここに結果画面が残ります。"}</p>`;
   $("hsOv").classList.add("on");
 }
-function histView(i) {
-  const e = store.get("hist", [])[i]; if (!e) return;
+let hvList = [], hvPos = 0;   // 見返し中の並び(新しい順)と今の位置
+function histView(i, dir = 0) {
+  const all = store.get("hist", []), e = all[i]; if (!e) return;
+  hvList = all.map((x, k) => k).filter(k => histMatch(all[k], hsFilter)); hvPos = Math.max(0, hvList.indexOf(i));
+  $("hvNav").hidden = hvList.length < 2; $("hvPos").textContent = `${hvPos + 1} / ${hvList.length}`; $("hvNew").disabled = hvPos === 0; $("hvOld").disabled = hvPos === hvList.length - 1;
+  $("card").style.setProperty("--sx", dir > 0 ? "60px" : dir < 0 ? "-60px" : "0px"); $("card").classList.toggle("slide", !!dir);
   $("hsOv").classList.remove("on"); $("zkOv").classList.remove("on"); U.viewing = true;
   $("card").className = "card rc"; $("card").innerHTML = e.html; $("cardAfter").innerHTML = e.af || "";
   $("card").querySelector("#stamp")?.classList.add("on"); $("card").querySelectorAll("#pips i[data-on='1']").forEach(x => x.classList.add("lit")); $("card").querySelector("#pipN")?.classList.add("on");
@@ -1302,6 +1306,12 @@ function histView(i) {
   [...$("card").children].forEach((el, k) => el.style.setProperty("--i", k)); void $("card").offsetWidth; $("card").classList.add("in");
   show("scrResult");
 }
+// 見返し中: 右スライド=新しい記録、左スライド=古い記録
+function hvStep(d) { const k = hvPos + d; if (k < 0 || k >= hvList.length) return; Sound.pick(); histView(hvList[k], -d); }
+$("hvNew").addEventListener("click", () => hvStep(-1)); $("hvOld").addEventListener("click", () => hvStep(1));
+{ let sx = 0, sy = 0, on = false;
+  $("scrResult").addEventListener("touchstart", e => { if (!U.viewing || e.touches.length > 1) return; on = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  $("scrResult").addEventListener("touchend", e => { if (!on) return; on = false; const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) hvStep(dx > 0 ? -1 : 1); }, { passive: true }); }
 $("hsBtn").addEventListener("click", () => { Sound.pick(); histOpen(null); });
 // 図鑑で取った学校を押すと、その学校に行けたときの結果画面
 $("zkBody").addEventListener("click", e => { const c = e.target.closest(".zk-c.got[data-k]"); if (!c) return; Sound.pick();

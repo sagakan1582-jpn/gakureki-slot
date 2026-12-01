@@ -1075,6 +1075,11 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .normal-note b{color:#7cc4ff;font-size:14px}
 .app[data-mode="normal"] .normal-note{display:block}
 .easy-note,.hard-note,.normal-note{box-sizing:border-box;height:58px;align-self:stretch;width:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.hv-nav{display:none}#scrResult.viewing .hv-nav:not([hidden]){display:flex;justify-content:space-between;align-items:center;gap:8px;margin:2px 0 8px}
+.hv-nav button{background:#0d1a33;border:1px solid #2c3f66;color:#e8eefc;border-radius:999px;padding:8px 14px;font:inherit;font-size:13px;font-weight:800}.hv-nav button:disabled{opacity:.3}
+.hv-nav span{font-size:12px;color:#9fb0cc}
+.card.rc.slide.in{animation:hvSlide .32s ease-out}@keyframes hvSlide{from{transform:translateX(var(--sx));opacity:.2}to{transform:none;opacity:1}}
+.card.rc.slide.in>*{animation:none!important;opacity:1!important}
 </style>
 
 <div class="app" id="app">
@@ -1198,6 +1203,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
       <button class="btn-sub" type="button" data-open-sheet>確率と出典</button>
     </div>
     <button class="btn-main" id="againBtn" type="button">もう一度生まれる</button>
+    <div class="hv-nav" id="hvNav" hidden><button type="button" id="hvNew" aria-label="新しい記録">‹ 新しい</button><span id="hvPos"></span><button type="button" id="hvOld" aria-label="古い記録">古い ›</button></div>
     <button class="btn-main" id="hsBack" type="button">記録一覧にもどる</button>
   </section>
 </div>
