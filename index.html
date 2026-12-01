@@ -1643,6 +1643,7 @@ const Sound = (() => {
     },
 
 
+    bgmOn() { return !!bgm; },
     bgmDuck(d) { if (bgm) bgm.duck = d; },
     count(k = 0) { tone(1400 + k * 900, .025, "square", .012); },
     gradeUp(i = 0) { arp([C * 2, C * 3], .06, .05, 0, "triangle"); },
@@ -1701,7 +1702,9 @@ let toastT = 0; function toast(t) { const el = $("toast"); el.textContent = t; e
 
 /* ================= 画面 ================= */
 const SCREENS = ["scrGacha", "scrTitle", "scrSlot", "scrFork", "scrExam", "scrStage", "scrResult"];
-function show(id) { SCREENS.forEach(k => $(k).classList.toggle("on", k === id)); window.scrollTo({ top: 0 }); fit(); }
+function show(id) { SCREENS.forEach(k => $(k).classList.toggle("on", k === id)); window.scrollTo({ top: 0 }); fit(); if (id === "scrSlot") { clearTimeout(show.t); show.t = setTimeout(rushBgm, 2200); } }
+// 確変中はスロット画面に戻ったら(カットインが終わるころ)曲を流し直す。回すときも確認。合格発表・本番の日は止めたまま
+function rushBgm() { if (L && L.rush > 0 && L.year < 12 && !L.ronin && $("scrSlot").classList.contains("on") && !document.querySelector(".ov-cut.on,#ovDay.on") && !Sound.bgmOn()) Sound.bgm(true); }
 // どの画面もスクロールなしで1画面に収める(はみ出すぶんだけ全体を縮める)
 // 実際に見える高さ(Safariの下のツールバーやホームバーのぶんを除く)
 function viewH() {
@@ -1863,6 +1866,7 @@ const rankOf = f => RANKS.find(r => f < r[0])[1];
 const rankIx = n => RANKS.findIndex(r => r[1] === n);
 
 async function spin() {
+  rushBgm();
   if (U.busy) { if (!U.noskip) U.fast = true; return; }
   if (!L || L.year > 11 || !$("scrSlot").classList.contains("on")) return;
   U.busy = true; U.fast = false; $("spinBtn").classList.add("busy"); Sound.unlock(); Sound.press();
