@@ -782,10 +782,12 @@ async function trackStage() {
 /* ================= 学校の受験(中学・高校) ================= */
 const sexOk = s => s.g === 0 || (s.g === 1 && L.sex === "m") || (s.g === 2 && L.sex === "f");
 function pickSchool(cands, myH, luck) {
-  // 自分の偏差値 + 当日の運 で届く学校のうち、いちばん偏差値の高い学校に受かる
-  const reach = myH + luck; let best = null;
-  for (const s of cands) if (s.h <= reach && sexOk(s) && (!best || s.h > best.h)) best = s;
-  return best;
+  // 自分の偏差値 + 当日の運 で届く学校のうち、上のほう(いちばん上から3以内)からばらけて選ぶ。
+  // 同じ偏差値の学校はどれも同じ重み、県外校は出にくくする(わざわざ遠くへ行く子は少ない)
+  const reach = myH + luck, ok = cands.filter(s => s.h <= reach && sexOk(s)); if (!ok.length) return null;
+  const top = Math.max(...ok.map(s => s.h)), band = ok.filter(s => s.h >= top - 3);
+  const w = band.map(s => Math.exp((s.h - top) / 1.6) * (L && s.pref !== L.pref ? .15 : 1)), sum = w.reduce((a, b) => a + b, 0);
+  let x = (L && L.rng ? L.rng() : Math.random()) * sum; for (let i = 0; i < band.length; i++) { x -= w[i]; if (x <= 0) return band[i]; } return band[band.length - 1];
 }
 
 /* ---- 合格発表ガチャ ---- */
@@ -908,7 +910,7 @@ function stageCard({ endText, kick, school, sub, stampText, lines, ok }) {
 }
 // 中受の偏差値: 平均・標準偏差でなく「受験する層の中での順位」を正規分布の偏差値に直す(上が伸びすぎない)
 function poolH(r) { const pool = Math.min(0.6, r * 2), q = topFrac(SIM.baseY[0], base(L)); const h = 50 - 11.6 * normInv(Math.min(.9999, Math.max(1e-5, q / pool))); return h > 70 ? 70 + (h - 70) * .8 : h; }   // 東京: 偏差値70≒上位2.5%、78≒0.5%
-function cohortZ(stIdx) { const S = SIM, st = S.bst[stIdx]; return 50 + 10 * (base(L) - st.mean) / st.sd; }
+function cohortZ(stIdx) { const q = topFrac(SIM.baseY[stIdx], base(L)), h = 50 - 10 * normInv(Math.min(.9999, Math.max(1e-5, q))); return h > 70 ? 70 + (h - 70) * .8 : h; }   // 順位から(上が伸びすぎない)
 
 async function juniorStage() {
   const P = DATA.pref[L.pref], r = P.jhRate / 100;
