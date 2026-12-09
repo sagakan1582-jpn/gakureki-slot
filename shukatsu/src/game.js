@@ -85,8 +85,12 @@ function lower(a, x) { let lo = 0, hi = a.length; while (lo < hi) { const mid = 
 const topFrac = (a, x) => { const lb = lower(a, x), ub = upper(a, x); return Math.max(.5 / a.length, (a.length - (lb + ub) / 2) / a.length); };
 const zOf = f => -normInv(clamp(f, 1e-5, 1 - 1e-5));
 // 就職偏差値の届く目安 = 大学の基準 + 業界で使う力の順位(同期の中で) × 5.5
-const ZK = 5.5, MODE_B = { easy: 2, normal: 1, hard: 0 };   // イージー・ノーマルは面接で少し有利
-const reachOf = (L, fk, s = L.step) => L.univ.U + MODE_B[L.mode] + ZK * zOf(topFrac(SIM.byField[fk][s], fieldP(L.vals, FIELDS.find(f => f.k === fk))));
+const ZK = 5.5;
+// 学歴フィルター: 上に伸びたときの伸び幅は学歴が高いほど大きい(日大≈3.9 / MARCH≈5.2 / 東大≈7.2)。下ぶれは共通
+const zkUp = u => ZK * clamp(0.7 + 0.6 * (u.U - 52) / 18, 0.65, 1.35);
+const lift = (u, z) => (z > 0 ? zkUp(u) : ZK) * z;
+const MODE_B = { easy: 2, normal: 1, hard: 0 };   // イージー・ノーマルは面接で少し有利
+const reachOf = (L, fk, s = L.step) => L.univ.U + MODE_B[L.mode] + lift(L.univ, zOf(topFrac(SIM.byField[fk][s], fieldP(L.vals, FIELDS.find(f => f.k === fk)))));
 
 /* ---- 画面 ---- */
 const SCREENS = ["scrGacha", "scrTitle", "scrSlot", "scrFork", "scrExam", "scrStage", "scrResult"];
@@ -327,7 +331,7 @@ async function jobHunt() {
   await dayCard("3月1日 午前0時", "就活解禁", ["エントリーボタンを押す指がふるえる", "ESを書いて、Webテストを受けて", "スーツの袖に、少しずつ慣れてきた"]);
   show("scrExam"); $("examH").textContent = `${f.n} 本選考`;
   const fz = zOf(topFrac(SIM.byField[f.k][STEP_N], fieldP(L.vals, f))), luck = gauss(L.rng) * 2;
-  const reach = Math.min(82, L.univ.U + ZK * fz + L.bonus + MODE_B[L.mode] + luck);
+  const reach = Math.min(82, L.univ.U + lift(L.univ, fz) + L.bonus + MODE_B[L.mode] + luck);
   $("examSheet").innerHTML = `<div style="display:flex;justify-content:space-between;font-size:12px;color:#5d6577"><span>面接官の評価</span><span>${esc(f.n)}</span></div>` +
     PARAMS.map((s, i) => `<div class="erow"><span>${s}${f.w[i] === Math.max(...f.w) ? "★" : ""}</span><span class="bar"><i></i></span><span class="sc">0</span></div>`).join("");
   const marks = L.vals.map(v => clamp(Math.round(v + gauss(L.rng) * 5), 0, 100));
@@ -355,7 +359,8 @@ async function jobHunt() {
   finish(got, fell, reach, f);
 }
 // 学歴グループと内定先の差で「勝ち・負け」
-function winLabel(L, h) { const d = h - L.univ.U; return d >= 8 ? "大勝ち" : d >= 3.5 ? "勝ち" : d >= -2 ? "相応" : d >= -6 ? "負け" : "大負け"; }
+// 上位校ほど基準が高く、上に企業が少ないぶん、勝ち・大勝ちの線を基準から近くする(日大 +3.5/+8 → 東大 +1.8/+5.2)
+function winLabel(L, h) { const k = clamp(1 - (L.univ.U - 52) / 36, 0.5, 1), k2 = clamp(1 - (L.univ.U - 52) / 48, 0.65, 1), d = h - L.univ.U; return d >= 8 * k2 ? "大勝ち" : d >= 3.5 * k ? "勝ち" : d >= -2 ? "相応" : d >= -6 ? "負け" : "大負け"; }
 function titleFor(h) { return h == null ? "就職浪人" : h >= 79 ? "就活の頂点" : h >= 76 ? "超一流企業の内定者" : h >= 72 ? "大手のエリート" : h >= 67 ? "有名企業の内定者" : h >= 62 ? "堅実な社会人" : h >= 57 ? "まずまずの社会人" : h >= 52 ? "滑り込み内定" : "とにかく社会人"; }
 function finish(got, fell, reach, f) {
   const lives = store.get("lives", 0) + 1; store.set("lives", lives);
@@ -401,10 +406,10 @@ $("hsBack") && ($("hsBack").hidden = true);
 function openSheet() {
   build();
   // 大学ごとの結果の目安(ハード=現実の素質の学生が、いちばん向いた業界を選んだとき)
-  const tierLine = u => { const zs = [-1, 0, 1, 2].map(z => (u.U + ZK * z).toFixed(0)); return `<tr><td>${esc(u.n)}</td><td>${zs.join(" / ")}</td></tr>`; };
+  const tierLine = u => { const zs = [-1, 0, 1, 2].map(z => (u.U + lift(u, z)).toFixed(0)); return `<tr><td>${esc(u.n)}</td><td>${zs.join(" / ")}</td></tr>`; };
   $("panel").innerHTML = `<div class="zk-head"><h2>仕組みと出典</h2><button class="icon-btn" type="button" id="ovClose" aria-label="閉じる">×</button></div>
   <p style="font-size:13px;line-height:1.7">大学1年の春から4年の秋まで、1年に3回（春学期・夏休み・秋学期）、全部で12回スロットを回して <b>コミュ力・知識・リーダー・行動力・論理思考</b> を鍛えます。1年の終わりに課外活動、2年の終わりに志望業界を選び、3年の夏にはサマーインターンがあります。</p>
-  <p style="font-size:13px;line-height:1.7">本選考では、志望業界で効く力（業界ごとの重み）が同期の中で上位何%かを出し、<b>大学の基準値 + 5.5 × その順位の偏差（σ）</b> に面接の出来（±2くらい）とインターンの加点を足した「届く就職偏差値」で内定先が決まります。業界の企業に届かなかったときは、他業界の併願先に回ります。</p>
+  <p style="font-size:13px;line-height:1.7">本選考では、志望業界で効く力（業界ごとの重み）が同期の中で上位何%かを出し、<b>大学の基準値 + 伸び幅 × その順位の偏差（σ）</b> に面接の出来（±2くらい）とインターンの加点を足した「届く就職偏差値」で内定先が決まります。業界の企業に届かなかったときは（伸び幅は下ぶれでは5.5、上ぶれでは学歴フィルターで日大≈3.9・MARCH≈5.2・東大≈7.2と学歴が高いほど大きい）、他業界の併願先に回ります。</p>
   <p style="font-size:13px;line-height:1.7"><b>やる気</b>は見えない内部の値で、いい結果が出ると上がり、空回りが続くと下がります。伸びやすさに効き、1年の終わりに30未満だと何にも打ち込めません（体育会・留学は55、長期インターンは50、サークル幹部は45、ゼミは40、サークル（ヒラ）は30以上が必要）。長期インターンは1年の終わりの実力とやる気で活躍できるかが決まり、埋もれると伸び方は変わりません。<b>外資系</b>（GS・JPモルガン・戦略コンサル・外資ITなど）は英語面接があり、TOEIC 800未満だと不採用です。TOEICは大学で初期値が変わり、留学で大きく伸びます。</p>\n  <p style="font-size:13px;line-height:1.7">同期の分布は、現実と同じ素質（ハードモード）の学生3万人のシミュレーションです。イージー・ノーマルは高い設定が出やすく、本選考でもそれぞれ +2・+1 のおまけがつきます。</p>
   <table style="font-size:12px;width:100%;border-collapse:collapse"><tr><th style="text-align:left">大学（例）</th><th style="text-align:left">届く就職偏差値（下位16% / 平均 / 上位16% / 上位2%）</th></tr>${["東京大学", "早稲田大学", "明治大学", "日本大学"].map(n => tierLine(UNIV(n))).join("")}</table>
   <p style="font-size:12px;line-height:1.7;margin-top:10px">出典：企業の就職偏差値は <a href="https://corp-ratings.com/" target="_blank" rel="noopener">就職偏差値ランキング（日本企業格付センター, corp-ratings.com）</a> の2027年卒向けの値。地銀・信金の段と「地元の中小企業」は同ページの区分見出しからの目安、大学の基準値は同ページの「東京一工・地帝早慶・MARCH・日東駒専」の勝ちレベルをもとにした推定です。</p>`;
