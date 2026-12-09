@@ -1719,12 +1719,17 @@ const stepLabel = s => `${Math.floor(Math.min(s, 11) / 3) + 1}年 ${TERMS[Math.m
 const RUSH_IN = [.04, .07, .08, .1, .12, .1, .12, .14, .1, .1, .08, .05];
 // 課外活動: 伸びやすさの倍率(パラメータごと)
 const ACTS = [
-  { k: "club", t: "体育会の部活", ic: "🏉", d: "リーダー・行動力が伸びやすい。知識はやや伸びにくい", m: [1.1, .85, 1.35, 1.25, .95] },
-  { k: "circle", t: "サークルの幹部", ic: "🎉", d: "コミュ力・リーダーが伸びやすい", m: [1.35, .9, 1.25, 1.05, .9] },
-  { k: "intern", t: "長期インターン", ic: "💼", d: "行動力・論理思考が伸びやすい", m: [1.05, 1.0, .95, 1.3, 1.25] },
-  { k: "abroad", t: "海外留学", ic: "✈️", d: "コミュ力・知識・行動力がまんべんなく伸びる", m: [1.2, 1.15, .95, 1.15, 1.0] },
-  { k: "study", t: "ゼミ・研究・資格", ic: "📚", d: "知識・論理思考が伸びやすい", m: [.9, 1.35, .95, .9, 1.3] },
+  { k: "club", req: 55, t: "体育会の部活", ic: "🏉", d: "リーダー・行動力が伸びやすい。知識はやや伸びにくい", m: [1.1, .85, 1.35, 1.25, .95] },
+  { k: "circle", req: 40, t: "サークルの幹部", ic: "🎉", d: "コミュ力・リーダーが伸びやすい", m: [1.35, .9, 1.25, 1.05, .9] },
+  { k: "intern", req: 50, t: "長期インターン", ic: "💼", d: "行動力・論理思考が伸びやすい", m: [1.05, 1.0, .95, 1.3, 1.25] },
+  { k: "abroad", req: 55, t: "海外留学", ic: "✈️", d: "コミュ力・知識・行動力が伸び、英語(TOEIC)が大きく上がる", m: [1.2, 1.15, .95, 1.15, 1.0] },
+  { k: "study", req: 40, t: "ゼミ・研究・資格", ic: "📚", d: "知識・論理思考が伸びやすい。英語も少し上がる", m: [.9, 1.35, .95, .9, 1.3] },
 ];
+const ACT_NONE = { k: "none", req: 0, t: "なんとなく過ごす", ic: "🛋️", d: "何にも打ち込めず、全体に伸びにくい", m: [.92, .92, .92, .92, .92] };
+const actOf = k => k === "none" ? ACT_NONE : ACTS.find(a => a.k === k);
+const YK_MIN = 35;   // やる気がこれ未満だと何にも打ち込めない
+// 外資系(英語面接あり): TOEIC 800未満は不採用
+const GAI = new Set(["ゴールドマンサックス", "JPモルガン・チェース", "マッキンゼー", "ボストン・コンサルティング", "ベイン・アンド・カンパニー", "A.T.カーニー", "アクセンチュア(戦略)", "ローランド・ベルガー", "Google日本", "日本マイクロソフト", "OpenAI日本", "Anthropic日本", "Appleジャパン", "Cisco日本", "Salesforceジャパン", "Netflix日本", "日本オラクル", "SAPジャパン", "AWSジャパン", "日本IBM", "日本HP", "日本コカ・コーラ"]), TOEIC_GAI = 800;
 const SEI = ["佐藤", "鈴木", "高橋", "田中", "伊藤", "渡辺", "山本", "中村", "小林", "加藤", "吉田", "山田", "松本", "井上", "木村", "斎藤"];
 const MEI = ["蓮", "湊", "陽翔", "悠真", "樹", "大和", "陽葵", "凛", "結菜", "芽依", "葵", "紬", "さくら", "颯太", "律", "澪"];
 const MODE_JP = { easy: "イージー", normal: "ノーマル", hard: "ハード" };
@@ -1737,7 +1742,7 @@ const meanP = vals => vals.reduce((a, b) => a + b, 0) / vals.length;
 /* ---- 1人の大学生活 ---- */
 function newLife(rng, talentP) {
   return { rng, talent: pickW(rng, talentP), vals: PARAMS.map(() => Math.round(8 + rng() * 14)), step: 0, rush: 0, act: null, field: null,
-    lamps: Array(STEP_N).fill(null), rushYears: Array(STEP_N).fill(false), gold: 0, rainbow: 0, bonus: 0, hist: [] };
+    yk: clamp(Math.round(58 + gauss(rng) * 15), 5, 95), lamps: Array(STEP_N).fill(null), rushYears: Array(STEP_N).fill(false), gold: 0, rainbow: 0, bonus: 0, hist: [] };
 }
 function rollStep(L) {
   let rush = null;
@@ -1745,10 +1750,10 @@ function rollStep(L) {
   if (L.rush === 0 && rush !== "end" && L.rng() < RUSH_IN[L.step]) { L.rush = 1; rush = "in"; }
   const m = TAL_M[L.talent] * (L.rush ? 1.6 : 1) * (L.step % 3 === 1 ? 1.08 : 1);   // 夏休みは少しだけ伸びやすい
   const bloom = L.rng() < (L.rush ? 0.012 : 0.003);
-  const am = L.act ? ACTS.find(a => a.k === L.act).m : [1, 1, 1, 1, 1];
+  const am = L.act ? actOf(L.act).m : [1, 1, 1, 1, 1], ykm = 0.85 + L.yk / 100 * 0.3;
   const fw = L.field ? FIELDS.find(f => f.k === L.field).w : null;
   const tiers = L.vals.map((v, i) => {
-    const mm = m * am[i] * (fw ? 0.88 + fw[i] * 0.9 : 1) * (v >= 85 ? 0.55 : v >= 70 ? 0.8 : 1);   // 志望業界で使う力は意識して伸ばせる
+    const mm = m * ykm * am[i] * (fw ? 0.88 + fw[i] * 0.9 : 1) * (v >= 85 ? 0.55 : v >= 70 ? 0.8 : 1);   // 志望業界で使う力は意識して伸ばせる
     return pickW(L.rng, TIER_W.map((w, k) => w * Math.pow(mm, k)));
   });
   const gains = tiers.map((t, i) => Math.min(VMAX - L.vals[i], Math.max(t > 0 ? 1 : 0, Math.round((LO[t] + Math.floor(L.rng() * (HI[t] - LO[t] + 1))) * SET_G[L.talent])) + (bloom ? 12 : 0)));
@@ -1758,8 +1763,10 @@ function applyStep(L, o) {
   for (let i = 0; i < L.vals.length; i++) L.vals[i] = clamp(L.vals[i] + o.gains[i], 0, VMAX);
   L.lamps[L.step] = o.best; L.rushYears[L.step] = !!L.rush; L.hist.push(o.tiers);
   L.gold += o.tiers.filter(t => t === 5).length; L.rainbow += o.tiers.filter(t => t === 6).length;
+  L.yk = clamp(Math.round(L.yk + (o.best - 3) * 3 + (55 - L.yk) * 0.12 + (L.rush ? 2 : 0) + gauss(L.rng) * 4), 0, 100);   // いい結果が出るとやる気が出る
+  if (L.toeic != null) L.toeic = Math.min(990, Math.round((L.toeic + 4 + o.gains[1] * 1.5 + (L.act === "abroad" ? 40 : L.act === "study" ? 10 : 0) + gauss(L.rng) * 6) / 5) * 5);
 }
-const autoAct = L => { const s = ACTS.map(a => a.m.reduce((x, m, i) => x + m * (L.vals[i] + 5), 0) + gauss(L.rng) * 8); return ACTS[s.indexOf(Math.max(...s))].k; };
+const autoAct = L => { const A = ACTS.filter(a => L.yk >= a.req); if (L.yk < YK_MIN || !A.length) return "none"; const s = A.map(a => a.m.reduce((x, m, i) => x + m * (L.vals[i] + 5), 0) + gauss(L.rng) * 8); return A[s.indexOf(Math.max(...s))].k; };
 const autoField = L => { const s = FIELDS.map(f => fieldP(L.vals, f) + gauss(L.rng) * 4); return FIELDS[s.indexOf(Math.max(...s))].k; };
 
 /* ---- 現実の大学生の分布(ハード=現実の素質で3万人) ---- */
@@ -1815,13 +1822,14 @@ function startLife() {
   const TP = form.mode === "hard" ? TAL_P : form.mode === "easy" ? TAL_P_EZ : TAL_P_EASY;
   L = newLife(rng, TP); if (DEBUG_SET) L.talent = DEBUG_SET - 1;
   L.name = typed || `${SEI[Math.floor(Math.random() * SEI.length)]} ${MEI[Math.floor(Math.random() * MEI.length)]}`;
-  L.univ = UNIV(form.univ); L.mode = form.mode; L.hard = form.hard; L.scoreHist = [];
+  L.univ = UNIV(form.univ); L.toeic = clamp(Math.round((380 + (L.univ.U - 52) * 15 + gauss(L.rng) * 70) / 5) * 5, 200, 900); L.mode = form.mode; L.hard = form.hard; L.scoreHist = [];
   U = { busy: false, fast: false };
-  $("trackChip").textContent = L.univ.g; $("yrName").textContent = L.name; $("yrSchool").textContent = L.univ.n;
+  $("trackChip").textContent = L.univ.g; $("yrName").textContent = L.name; paintSchool();
   buildRail(); buildReels(); paintHud(); paintScore(null); marquee("ボタンを押して鍛える");
   $("cab").classList.remove("rush"); delete $("cab").dataset.edge; $("app").dataset.tint = "";
   show("scrSlot");
 }
+function paintSchool() { $("yrSchool").textContent = [L.univ.n, L.act ? actOf(L.act).t : "", L.intern ? L.intern + "インターン" : "", `TOEIC ${L.toeic}`].filter(Boolean).join("・"); }
 function buildRail() { $("rail").innerHTML = ["1年", "2年", "3年", "4年"].map(l => `<div class="grp" style="flex:3"><div class="lamps">${'<i class="lamp"></i>'.repeat(3)}</div><span class="glabel">${l}</span></div>`).join(""); }
 function paintRail() {
   [...document.querySelectorAll(".rail .lamp")].forEach((el, i) => {
@@ -1946,7 +1954,8 @@ async function spin() {
     if (up) { const p = centerOf(r); FX.burst(p.x, p.y, { n: 30, colors: GOLDS, speed: 320 }); await cutin(`${L.rankName}に浮上`, `${stepLabel(L.step - 1)}の終わり`, "red", 900); }
   }
   await wait(o.best >= 5 ? 500 : 280);
-  paintHud(); popYear();
+  paintHud(); popYear(); paintSchool();
+  if (L.yk < 25 && !L.ykWarn) { L.ykWarn = 1; toast("なんだかやる気が出ない…"); }
   $("spinBtn").classList.remove("busy"); U.busy = false; U.fast = false; U.noskip = false;
   if (L.step === 3) return actStage();
   if (L.step === 6) return fieldStage();
@@ -1960,12 +1969,16 @@ $("sndBtn").addEventListener("click", () => { const on = Sound.toggle(); $("sndB
 const minis = () => `<span class="minis">${PARAMS.map((s, i) => { const [, g, c] = gradeOf(L.vals[i]); return `<span class="mini" style="color:${c}">${s}<b>${g}</b>${L.vals[i]}</span>`; }).join("")}</span>`;
 /* ---- 1年の終わり: 課外活動 ---- */
 async function actStage() {
-  const rec = autoAct(L);
-  const k = await forkMany(fork("大学生活、<br>何に打ち込む？", `${minis()}2年からの課外活動で、伸びやすい力が変わります。`,
-    ACTS.map(a => ({ v: a.k, t: `${a.ic} ${a.t}`, d: a.d, ic: a.ic, tag: a.k === rec ? "向いている" : "", hot: a.k === rec })), "2年からは本気で何かに打ち込めよ", "1年の終わり"), ACTS.length);
-  L.act = k; const a = ACTS.find(x => x.k === k);
+  if (L.yk < YK_MIN) {
+    L.act = "none"; await sadSplash("何にも打ち込めなかった", "やる気が出ないまま、なんとなく2年生に");
+    paintSchool(); marquee("2年 春学期　なんとなく過ごす"); show("scrSlot"); paintHud(); return;
+  }
+  const rec = autoAct(L), A = ACTS.filter(a => L.yk >= a.req), no = ACTS.filter(a => L.yk < a.req);
+  const k = await forkMany(fork("大学生活、<br>何に打ち込む？", `${minis()}2年からの課外活動で、伸びやすい力が変わります。${no.length ? `<br><small>やる気が足りず選べない：${no.map(a => a.t).join("・")}</small>` : ""}`,
+    A.map(a => ({ v: a.k, t: `${a.ic} ${a.t}`, d: a.d, ic: a.ic, tag: a.k === rec ? "向いている" : "", hot: a.k === rec })), "2年からは本気で何かに打ち込めよ", "1年の終わり"), A.length);
+  L.act = k; const a = actOf(k);
   await stageSplash(`${a.t}に打ち込む`, a.d);
-  $("yrSchool").textContent = `${L.univ.n}・${a.t}`; marquee(`2年 春学期　${a.t}`); show("scrSlot"); paintHud();
+  paintSchool(); marquee(`2年 春学期　${a.t}`); show("scrSlot"); paintHud();
 }
 /* ---- 2年の終わり: 志望業界 ---- */
 async function fieldStage() {
@@ -1973,7 +1986,7 @@ async function fieldStage() {
   const ranked = est.map(e => ({ ...e, fitZ: zOf(topFrac(SIM.byField[e.f.k][L.step], fieldP(L.vals, e.f))) })).sort((a, b) => b.fitZ - a.fitZ);
   const top3 = ranked.slice(0, 3).map(e => e.f.k);
   const exOf = (f, r) => { const c = f.c.filter(x => x.h <= r + .5); return c.length ? `${c[0][0]}あたり` : "まだ届く企業がない"; };
-  const k = await forkMany(fork("どの業界を<br>目指す？", `${minis()}3年からは志望業界で使う力を意識して伸ばします（★の力が伸びやすくなる）。いまの力で届く目安も出ています。`,
+  const k = await forkMany(fork("どの業界を<br>目指す？", `${minis()}3年からは志望業界で使う力を意識して伸ばします（★の力が伸びやすくなる）。いまの力で届く目安も出ています。外資系は英語面接があり TOEIC ${TOEIC_GAI} 以上が必要（いまは ${L.toeic}）。`,
     est.map(({ f, r }) => ({ v: f.k, t: `${f.ic} ${f.n}`, ic: f.ic, d: `${f.d}。重視：${PARAMS.filter((_, i) => f.w[i] === Math.max(...f.w)).join("・")}。いまなら ${exOf(f, r)}`, tag: top3.includes(f.k) ? "向いている" : "", hot: f.k === top3[0] })),
     "そろそろ業界研究を始めないとな", "2年の終わり"), FIELDS.length);
   L.field = k; const f = FIELDS.find(x => x.k === k); buildReels();
@@ -1984,13 +1997,14 @@ async function fieldStage() {
 /* ---- 3年の夏: サマーインターン ---- */
 async function internStage() {
   const f = FIELDS.find(x => x.k === L.field), r = reachOf(L, f.k) + gauss(L.rng) * 2.5 + 1;
-  const ok = f.c.filter(c => c[1] <= r);
+  if (L.yk < 30) { await sadSplash("インターンに応募しなかった", "やる気が出ず、夏が終わった"); marquee("3年 秋学期　本選考に向けて"); show("scrSlot"); paintHud(); return; }
+  const ok = f.c.filter(c => c[1] <= r && (L.toeic >= TOEIC_GAI || !GAI.has(c[0])));
   if (!ok.length) { await sadSplash("サマーインターン全落ち", `${f.n}の選考は厳しかった　本選考で巻き返す`); marquee("3年 秋学期　本選考に向けて"); show("scrSlot"); paintHud(); return; }
   const top = ok[0][1], band = ok.filter(c => c[1] >= top - 2), got = band[Math.floor(L.rng() * band.length)];
   L.intern = got[0]; const early = L.rng() < 0.5; L.bonus = early ? 1.5 : 0.7;
   Sound.cutIn(); party(got[1] >= 72 ? "gold" : "red");
   await cutin(`${got[0]}のインターンに参加`, early ? "早期選考に呼ばれた！（本選考で有利）" : "社員とつながりができた（本選考で少し有利）", got[1] >= 72 ? "gold" : "red", 2000, true);
-  $("yrSchool").textContent = `${L.univ.n}・${got[0]}インターン`;
+  paintSchool();
   marquee("3年 秋学期　本選考に向けて"); show("scrSlot"); paintHud();
 }
 
@@ -2023,15 +2037,17 @@ async function jobHunt() {
   await sleep(1200);
   $("examMsg").innerHTML = `届く就職偏差値 <b style="font-family:var(--f-num);color:var(--gold)">${reach.toFixed(1)}</b>　面接の出来 <b style="font-family:var(--f-num)">${luck >= 0 ? "+" : ""}${luck.toFixed(1)}</b>${L.bonus ? `　インターン <b style="font-family:var(--f-num)">+${L.bonus}</b>` : ""}`;
   await sleep(1500);
-  const fl = f.c.map(([n, h]) => ({ n, h, f: f.k }));
-  let got = pickCo(fl, reach), fell = false;
+  const fl = f.c.map(([n, h]) => ({ n, h, f: f.k })), eng = c => L.toeic >= TOEIC_GAI || !GAI.has(c.n);
+  const want = pickCo(fl, reach);
+  if (want && !eng(want)) { Sound.fail(); await cutin(`${want.n}は英語面接で不採用`, `TOEIC ${L.toeic}　外資は${TOEIC_GAI}点以上が必要`, "sad", 2200, true); }
+  let got = pickCo(fl.filter(eng), reach), fell = false;
   G_ROWS = fl.map(x => ({ n: x.n, h: x.h, r: coRank(x.h) }));
   if (got) await gacha({ title: `${f.n} 内定発表`, rank: coRank(got.h), name: got.n, sub: `就職偏差値 ${got.h}` });
   else {
     await gacha({ title: `${f.n} 内定発表`, fail: true, name: `${f.n}は全滅`, sub: "業界を広げて、併願先で勝負" });
     fell = true; const pool = ALL_CO.concat([{ n: SME[0], h: SME[1], f: "" }]);
     await dayCard("6月 某日", "併願先の最終面接", ["第一志望の業界は、もうない", "それでも、ここで決める", "ネクタイを締めなおす"]);
-    got = pickCo(pool, reach + 1);
+    got = pickCo(pool.filter(eng), reach + 1);
     G_ROWS = pool.filter(x => x.h <= reach + 8).slice(0, 60).map(x => ({ n: x.n, h: x.h, r: coRank(x.h) }));
     if (got) await gacha({ title: "併願先 内定発表", rank: coRank(got.h), name: got.n, sub: `就職偏差値 ${got.h}` });
     else await gacha({ title: "併願先 内定発表", fail: true, name: "内定ゼロ", sub: "就職浪人で再挑戦…" });
@@ -2051,7 +2067,7 @@ function finish(got, fell, reach, f) {
   const pt = (i, r) => { const a = -Math.PI / 2 + i * 2 * Math.PI / nS; return [(cx + r * Math.cos(a)).toFixed(1), (cy + r * Math.sin(a)).toFixed(1)]; };
   const ring = k => PARAMS.map((_, i) => pt(i, R * k).join(",")).join(" ");
   const radar = `<svg class="rc-radar" viewBox="0 0 180 176" aria-hidden="true">${[1, .75, .5, .25].map(k => `<polygon points="${ring(k)}" class="rc-grid"/>`).join("")}${PARAMS.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, R)[0]}" y2="${pt(i, R)[1]}" class="rc-grid"/>`).join("")}<polygon class="rc-poly" points="${PARAMS.map((_, i) => pt(i, R * Math.max(.06, Math.min(1, L.vals[i] / VMAX))).join(",")).join(" ")}"/>${PARAMS.map((s, i) => { const [x, y] = pt(i, R + 11); return `<text x="${x}" y="${y}" class="rc-ax">${s}</text>`; }).join("")}</svg>`;
-  const fz = topFrac(SIM.byField[f.k][STEP_N], fieldP(L.vals, f)), act = ACTS.find(a => a.k === L.act);
+  const fz = topFrac(SIM.byField[f.k][STEP_N], fieldP(L.vals, f)), act = actOf(L.act);
   $("card").className = "card rc";
   $("card").innerHTML = `
     <div class="rc-ban">
@@ -2064,10 +2080,10 @@ function finish(got, fell, reach, f) {
     <div class="rc-dest">${esc(got ? got.n : "内定ゼロ")}<small>${got ? `就職偏差値 ${h} ・ ${esc(L.univ.g)}の${wl}` : "就職浪人して再挑戦"}</small></div>
     <div class="rc-nums"><div><span>届いた就職偏差値</span><b>${reach.toFixed(1)}</b></div><div><span>${esc(f.n)}で使う力</span><b>上位 ${(fz * 100).toFixed(fz < .01 ? 2 : 1)}<small>%</small></b></div></div>
     <div class="rc-mid">${radar}<div class="rc-tbl">${PARAMS.map((s, i) => { const [, g, c] = gradeOf(L.vals[i]); return `<div><span>${s}</span><b style="color:${c}">${g}</b><i>${L.vals[i]}</i></div>`; }).join("")}</div></div>
-    <div class="rc-path"><div class="rc-row"><em>大学</em><b>${esc(L.univ.n)}</b><span>${esc(L.univ.g)}</span></div><div class="rc-row"><em>活動</em><b>${esc(act ? act.t : "—")}</b><span>${L.intern ? esc(L.intern) + "のインターン" : "インターン全落ち"}</span></div><div class="rc-row"><em>${fell ? "併願" : "内定"}</em><b>${esc(got ? got.n : "なし")}</b><span>${got ? "偏差値" + h : ""}</span></div></div>
+    <div class="rc-path"><div class="rc-row"><em>大学</em><b>${esc(L.univ.n)}</b><span>${esc(L.univ.g)}</span></div><div class="rc-row"><em>活動</em><b>${esc(act ? act.t : "—")}</b><span>${L.intern ? esc(L.intern) + "のインターン" : "インターンなし"}</span></div><div class="rc-row"><em>英語</em><b>TOEIC ${L.toeic}</b><span>${L.toeic >= TOEIC_GAI ? "外資OK" : "外資は不可"}</span></div><div class="rc-row"><em>${fell ? "併願" : "内定"}</em><b>${esc(got ? got.n : "なし")}</b><span>${got ? "偏差値" + h : ""}</span></div></div>
     <div class="rc-sum"><span class="rc-k">12回の通算</span><b>${L.gold}</b><span>金</span><b>${L.rainbow}</b><span>覚醒</span><b>${esc(wl)}</b><span></span></div>
     <div class="hist rc-hist">${L.lamps.map(t => `<i data-t="${t}"></i>`).join("")}</div>
-    <div class="rc-foot"><span class="rc-k">素質</span><span class="pips" id="pips">${[1, 2, 3, 4, 5, 6].map(i => `<i data-on="${i <= L.talent + 1 ? 1 : 0}">${i}</i>`).join("")}</span><b class="pipN" id="pipN">設定${L.talent + 1}</b></div>`;
+    <div class="rc-foot"><span class="rc-k">素質</span><span class="pips" id="pips">${[1, 2, 3, 4, 5, 6].map(i => `<i data-on="${i <= L.talent + 1 ? 1 : 0}">${i}</i>`).join("")}</span><b class="pipN" id="pipN">設定${L.talent + 1}</b><span class="rc-type">やる気 <b>${L.yk}</b></span></div>`;
   $("cardAfter").innerHTML = above ? `あと就職偏差値 ${(above.h - reach).toFixed(1)} で ${esc(above.n)} だった` : got ? "この道の頂点に立った" : "";
   show("scrResult");
   const bg = !got ? "gray" : h >= 77 ? "rainbow" : h >= 72 ? "gold" : h >= 67 ? "red" : h >= 62 ? "green" : h >= 56 ? "blue" : "gray";
@@ -2089,7 +2105,7 @@ function openSheet() {
   $("panel").innerHTML = `<div class="zk-head"><h2>仕組みと出典</h2><button class="icon-btn" type="button" id="ovClose" aria-label="閉じる">×</button></div>
   <p style="font-size:13px;line-height:1.7">大学1年の春から4年の秋まで、1年に3回（春学期・夏休み・秋学期）、全部で12回スロットを回して <b>コミュ力・知識・リーダー・行動力・論理思考</b> を鍛えます。1年の終わりに課外活動、2年の終わりに志望業界を選び、3年の夏にはサマーインターンがあります。</p>
   <p style="font-size:13px;line-height:1.7">本選考では、志望業界で効く力（業界ごとの重み）が同期の中で上位何%かを出し、<b>大学の基準値 + 5.5 × その順位の偏差（σ）</b> に面接の出来（±2くらい）とインターンの加点を足した「届く就職偏差値」で内定先が決まります。業界の企業に届かなかったときは、他業界の併願先に回ります。</p>
-  <p style="font-size:13px;line-height:1.7">同期の分布は、現実と同じ素質（ハードモード）の学生3万人のシミュレーションです。イージー・ノーマルは高い設定が出やすく、本選考でもそれぞれ +2・+1 のおまけがつきます。</p>
+  <p style="font-size:13px;line-height:1.7"><b>やる気</b>は見えない内部の値で、いい結果が出ると上がり、空回りが続くと下がります。伸びやすさに効き、1年の終わりに35未満だと何にも打ち込めません（体育会・留学は55、長期インターンは50、サークル幹部・ゼミは40以上が必要）。<b>外資系</b>（GS・JPモルガン・戦略コンサル・外資ITなど）は英語面接があり、TOEIC 800未満だと不採用です。TOEICは大学で初期値が変わり、留学で大きく伸びます。</p>\n  <p style="font-size:13px;line-height:1.7">同期の分布は、現実と同じ素質（ハードモード）の学生3万人のシミュレーションです。イージー・ノーマルは高い設定が出やすく、本選考でもそれぞれ +2・+1 のおまけがつきます。</p>
   <table style="font-size:12px;width:100%;border-collapse:collapse"><tr><th style="text-align:left">大学（例）</th><th style="text-align:left">届く就職偏差値（下位16% / 平均 / 上位16% / 上位2%）</th></tr>${["東京大学", "早稲田大学", "明治大学", "日本大学"].map(n => tierLine(UNIV(n))).join("")}</table>
   <p style="font-size:12px;line-height:1.7;margin-top:10px">出典：企業の就職偏差値は <a href="https://corp-ratings.com/" target="_blank" rel="noopener">就職偏差値ランキング（日本企業格付センター, corp-ratings.com）</a> の2027年卒向けの値。地銀・信金の段と「地元の中小企業」は同ページの区分見出しからの目安、大学の基準値は同ページの「東京一工・地帝早慶・MARCH・日東駒専」の勝ちレベルをもとにした推定です。</p>`;
   $("ov").classList.add("on"); $("ovClose").onclick = closeSheet;
