@@ -1082,6 +1082,7 @@ button,.choice,#scrGacha,.cutin{touch-action:manipulation}
 .card.rc.slide.in>*{animation:none!important;opacity:1!important}
 /* 合格発表スキップは画面の下・中央(親の拡大縮小に影響されないようbody直下に置く) */
 body>.g-skip{right:auto;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));padding:12px 28px;z-index:80}
+#scrTitle .t-btns .shk{grid-column:1/-1;text-align:center;text-decoration:none;display:block}
 </style>
 
 <div class="app" id="app">
@@ -1117,7 +1118,7 @@ body>.g-skip{right:auto;left:50%;transform:translateX(-50%);bottom:calc(20px + e
     </form>
     <div class="t-foot">
       <div class="t-left"><span class="tiny" id="ttLife">1回目の人生</span><button class="link" type="button" data-open-sheet>確率と出典</button></div>
-      <div class="t-btns"><button class="zk-btn" type="button" id="zkBtn">📖 図鑑 <span id="zkCount"></span></button><button class="zk-btn" type="button" id="hsBtn">🗂 記録</button></div>
+      <div class="t-btns"><button class="zk-btn" type="button" id="zkBtn">📖 図鑑 <span id="zkCount"></span></button><button class="zk-btn" type="button" id="hsBtn">🗂 記録</button><a class="zk-btn shk" href="shukatsu/">💼 就活版スロットで遊ぶ</a></div>
       <div class="mode-seg" role="group" aria-label="モード"><button type="button" data-mode-btn="easy">イージー</button><button type="button" data-mode-btn="normal">ノーマル</button><button type="button" data-mode-btn="hard">ハード</button></div>
     </div>
     <p class="tiny" id="ttBest"></p>
