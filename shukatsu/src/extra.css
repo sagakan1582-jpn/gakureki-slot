@@ -1,0 +1,9 @@
+/* 就活版: 選択肢が多い分かれ道は2列のコンパクト表示 */
+#forkChoices.many{grid-template-columns:1fr 1fr!important;gap:8px}
+#forkChoices.many .choice{min-height:0;flex-direction:row;align-items:center;justify-content:flex-start;padding:10px 8px 8px}
+#forkChoices.many .choice .c-ic{position:static;font-size:28px;flex:none;margin-right:6px;filter:none}
+#forkChoices.many .choice .c-body{padding:0;background:none;gap:3px;min-width:0}
+#forkChoices.many .choice b{font-size:15px;padding-bottom:3px}
+#forkChoices.many .choice span{font-size:10.5px;-webkit-line-clamp:4}
+#forkChoices.many .ctag{font-size:9px}
+#forkChoices.many .choice .c-ic{display:none}
