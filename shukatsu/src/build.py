@@ -16,7 +16,7 @@ tail = cut(1401, 1406, 'dblclick')
 # タイトル画面を差し替え
 title = open(os.path.join(here, 'title.html')).read()
 head = re.sub(r'  <section class="scr on" id="scrTitle".*?</section>\n', lambda m: title, head, count=1, flags=re.S)
-head = head.replace('<title>学歴スロット</title>', '<title>就活スロット</title>').replace('合格通知書在中', '内定通知書在中').replace('<div class="e-seal">合</div>', '<div class="e-seal">内</div>')
+head = head.replace('<title>学歴スロット</title>', '<title>就活スロット</title>\n<meta name="claude:search" content="大学4年間の就活をスロットで遊ぶブラウザゲーム。大学と難易度を選び、12回スロットを回してコミュ力や知識などを鍛え、志望業界を決めて内定先が決まる。黒板風の画面に5本のリール、確変やカットインの演出がある。就活シミュレーター、就職偏差値ゲーム。">').replace('合格通知書在中', '内定通知書在中').replace('<div class="e-seal">合</div>', '<div class="e-seal">内</div>')
 head = re.sub(r'(family=Dela\+Gothic\+One)&text=[^&"]*', r'\1', head)   # 文字を絞らずに読む(新しい言葉が多いので)
 head = head.replace('<span class="k">学力スコア</span>', '<span class="k">就活力スコア</span>').replace('<span class="k">同学年での位置</span>', '<span class="k">同期での位置</span>')
 head = head.replace('<span>1年を<br>回す<small id="spinSub">小学1年</small></span>', '<span>スキルを<br>鍛える<small id="spinSub">1年 春学期</small></span>')
@@ -24,5 +24,5 @@ head = head.replace('<button class="btn-sub" id="copyBtn" type="button">浪人�
 head = head.replace('aria-label="合格発表"', 'aria-label="内定発表"').replace('<div class="g-h" id="gH">合格発表</div>', '<div class="g-h" id="gH">内定発表</div>')
 head = head.replace('</style>', open(os.path.join(here, 'extra.css')).read() + '</style>', 1)
 data = open(os.path.join(here, 'data.js')).read(); game = open(os.path.join(here, 'game.js')).read()
-out = head + '<script>\n' + data + '\n' + lib + '\n' + game + '\n' + tail + '\n</script>\n'
+out = ('' if head.lstrip().lower().startswith('<!doctype') else '<!DOCTYPE html>\n') + head + '<script>\n' + data + '\n' + lib + '\n' + game + '\n' + tail + '\n</script>\n'
 open(os.path.join(here, '..', 'index.html'), 'w').write(out); print(len(out))
