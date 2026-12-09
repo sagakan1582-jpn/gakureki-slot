@@ -12,14 +12,18 @@ const RUSH_IN = [.04, .07, .08, .1, .12, .1, .12, .14, .1, .1, .08, .05];
 // 課外活動: 伸びやすさの倍率(パラメータごと)
 const ACTS = [
   { k: "club", req: 55, t: "体育会の部活", ic: "🏉", d: "リーダー・行動力が伸びやすい。知識はやや伸びにくい", m: [1.1, .85, 1.35, 1.25, .95] },
-  { k: "circle", req: 40, t: "サークルの幹部", ic: "🎉", d: "コミュ力・リーダーが伸びやすい", m: [1.35, .9, 1.25, 1.05, .9] },
-  { k: "intern", req: 50, t: "長期インターン", ic: "💼", d: "行動力・論理思考が伸びやすい", m: [1.05, 1.0, .95, 1.3, 1.25] },
+  { k: "circle", req: 45, t: "サークルの幹部", ic: "🎉", d: "コミュ力・リーダーが伸びやすい", m: [1.35, .9, 1.25, 1.05, .9] },
+  { k: "hira", req: 30, t: "サークル（ヒラ）", ic: "🍻", d: "気楽に参加。コミュ力が少し伸びやすい", m: [1.12, .97, .97, 1.0, .95] },
+  { k: "intern", req: 50, t: "長期インターン", ic: "💼", d: "活躍できれば行動力・論理思考が大きく伸びる。埋もれると変わらない", m: [1.05, 1.0, .95, 1.3, 1.25] },
   { k: "abroad", req: 55, t: "海外留学", ic: "✈️", d: "コミュ力・知識・行動力が伸び、英語(TOEIC)が大きく上がる", m: [1.2, 1.15, .95, 1.15, 1.0] },
   { k: "study", req: 40, t: "ゼミ・研究・資格", ic: "📚", d: "知識・論理思考が伸びやすい。英語も少し上がる", m: [.9, 1.35, .95, .9, 1.3] },
 ];
 const ACT_NONE = { k: "none", req: 0, t: "なんとなく過ごす", ic: "🛋️", d: "何にも打ち込めず、全体に伸びにくい", m: [.92, .92, .92, .92, .92] };
-const actOf = k => k === "none" ? ACT_NONE : ACTS.find(a => a.k === k);
-const YK_MIN = 40;   // やる気がこれ未満だと何にも打ち込めない(いちばん低い条件と同じ)
+const ACT_INTERN0 = { k: "intern0", req: 0, t: "長期インターン（埋もれた）", ic: "💼", d: "活躍できず、伸び方は変わらない", m: [1, 1, 1, 1, 1] };
+const actOf = k => k === "none" ? ACT_NONE : k === "intern0" ? ACT_INTERN0 : ACTS.find(a => a.k === k);
+// 長期インターンで活躍できるか: 1年の終わりの実力(同期での順位)とやる気と運
+const internOkP = L => clamp(0.2 + 0.55 * (1 - topFrac(SIM ? SIM.perStep[3] : [0], meanP(L.vals))) + (L.yk - 50) / 150, 0.1, 0.85);
+const YK_MIN = 30;   // やる気がこれ未満だと何にも打ち込めない(いちばん低い条件と同じ)
 // 外資系(英語面接あり): TOEIC 800未満は不採用
 const GAI = new Set(["ゴールドマンサックス", "JPモルガン・チェース", "マッキンゼー", "ボストン・コンサルティング", "ベイン・アンド・カンパニー", "A.T.カーニー", "アクセンチュア(戦略)", "ローランド・ベルガー", "Google日本", "日本マイクロソフト", "OpenAI日本", "Anthropic日本", "Appleジャパン", "Cisco日本", "Salesforceジャパン", "Netflix日本", "日本オラクル", "SAPジャパン", "AWSジャパン", "日本IBM", "日本HP", "日本コカ・コーラ"]), TOEIC_GAI = 800;
 const SEI = ["佐藤", "鈴木", "高橋", "田中", "伊藤", "渡辺", "山本", "中村", "小林", "加藤", "吉田", "山田", "松本", "井上", "木村", "斎藤"];
@@ -70,7 +74,7 @@ function simulate() {
     const L = newLife(rng, TAL_P);
     const rec = s => { perStep[s][n] = meanP(L.vals); for (const f of FIELDS) byField[f.k][s][n] = fieldP(L.vals, f); };
     rec(0);
-    for (let s = 0; s < STEP_N; s++) { if (s === 3) L.act = autoAct(L); if (s === 6) L.field = autoField(L); const o = rollStep(L); applyStep(L, o); L.step++; rec(s + 1); }
+    for (let s = 0; s < STEP_N; s++) { if (s === 3) { L.act = autoAct(L); if (L.act === "intern" && L.rng() > 0.5) L.act = "intern0"; } if (s === 6) L.field = autoField(L); const o = rollStep(L); applyStep(L, o); L.step++; rec(s + 1); }
   }
   perStep.forEach(a => a.sort()); for (const f of FIELDS) byField[f.k].forEach(a => a.sort());
   return { perStep, byField };
@@ -268,8 +272,12 @@ async function actStage() {
   const rec = autoAct(L), A = ACTS.filter(a => L.yk >= a.req), no = ACTS.filter(a => L.yk < a.req);
   const k = await forkMany(fork("大学生活、<br>何に打ち込む？", `${minis()}2年からの課外活動で、伸びやすい力が変わります。${no.length ? `<br><small>やる気が足りず選べない：${no.map(a => a.t).join("・")}</small>` : ""}`,
     A.map(a => ({ v: a.k, t: `${a.ic} ${a.t}`, d: a.d, ic: a.ic, tag: a.k === rec ? "向いている" : "", hot: a.k === rec })), "2年からは本気で何かに打ち込めよ", "1年の終わり"), A.length);
-  L.act = k; const a = actOf(k);
-  await stageSplash(`${a.t}に打ち込む`, a.d);
+  L.act = k; let a = actOf(k);
+  if (k === "intern") {
+    const p = internOkP(L);
+    if (L.rng() < p) { show("scrSlot"); Sound.bgm(false); Sound.cutIn(); party("gold"); await cutin("長期インターンで大活躍", "任される仕事が増えた　行動力・論理思考が大きく伸びる", "gold", 2000, true); }
+    else { L.act = "intern0"; a = actOf("intern0"); await sadSplash("インターン先で埋もれた", "雑用ばかりで、伸び方は変わらない"); }
+  } else await stageSplash(`${a.t}に打ち込む`, a.d);
   paintSchool(); marquee(`2年 春学期　${a.t}`); show("scrSlot"); paintHud();
 }
 /* ---- 2年の終わり: 志望業界 ---- */
@@ -397,7 +405,7 @@ function openSheet() {
   $("panel").innerHTML = `<div class="zk-head"><h2>仕組みと出典</h2><button class="icon-btn" type="button" id="ovClose" aria-label="閉じる">×</button></div>
   <p style="font-size:13px;line-height:1.7">大学1年の春から4年の秋まで、1年に3回（春学期・夏休み・秋学期）、全部で12回スロットを回して <b>コミュ力・知識・リーダー・行動力・論理思考</b> を鍛えます。1年の終わりに課外活動、2年の終わりに志望業界を選び、3年の夏にはサマーインターンがあります。</p>
   <p style="font-size:13px;line-height:1.7">本選考では、志望業界で効く力（業界ごとの重み）が同期の中で上位何%かを出し、<b>大学の基準値 + 5.5 × その順位の偏差（σ）</b> に面接の出来（±2くらい）とインターンの加点を足した「届く就職偏差値」で内定先が決まります。業界の企業に届かなかったときは、他業界の併願先に回ります。</p>
-  <p style="font-size:13px;line-height:1.7"><b>やる気</b>は見えない内部の値で、いい結果が出ると上がり、空回りが続くと下がります。伸びやすさに効き、1年の終わりに40未満だと何にも打ち込めません（体育会・留学は55、長期インターンは50、サークル幹部・ゼミは40以上が必要）。<b>外資系</b>（GS・JPモルガン・戦略コンサル・外資ITなど）は英語面接があり、TOEIC 800未満だと不採用です。TOEICは大学で初期値が変わり、留学で大きく伸びます。</p>\n  <p style="font-size:13px;line-height:1.7">同期の分布は、現実と同じ素質（ハードモード）の学生3万人のシミュレーションです。イージー・ノーマルは高い設定が出やすく、本選考でもそれぞれ +2・+1 のおまけがつきます。</p>
+  <p style="font-size:13px;line-height:1.7"><b>やる気</b>は見えない内部の値で、いい結果が出ると上がり、空回りが続くと下がります。伸びやすさに効き、1年の終わりに30未満だと何にも打ち込めません（体育会・留学は55、長期インターンは50、サークル幹部は45、ゼミは40、サークル（ヒラ）は30以上が必要）。長期インターンは1年の終わりの実力とやる気で活躍できるかが決まり、埋もれると伸び方は変わりません。<b>外資系</b>（GS・JPモルガン・戦略コンサル・外資ITなど）は英語面接があり、TOEIC 800未満だと不採用です。TOEICは大学で初期値が変わり、留学で大きく伸びます。</p>\n  <p style="font-size:13px;line-height:1.7">同期の分布は、現実と同じ素質（ハードモード）の学生3万人のシミュレーションです。イージー・ノーマルは高い設定が出やすく、本選考でもそれぞれ +2・+1 のおまけがつきます。</p>
   <table style="font-size:12px;width:100%;border-collapse:collapse"><tr><th style="text-align:left">大学（例）</th><th style="text-align:left">届く就職偏差値（下位16% / 平均 / 上位16% / 上位2%）</th></tr>${["東京大学", "早稲田大学", "明治大学", "日本大学"].map(n => tierLine(UNIV(n))).join("")}</table>
   <p style="font-size:12px;line-height:1.7;margin-top:10px">出典：企業の就職偏差値は <a href="https://corp-ratings.com/" target="_blank" rel="noopener">就職偏差値ランキング（日本企業格付センター, corp-ratings.com）</a> の2027年卒向けの値。地銀・信金の段と「地元の中小企業」は同ページの区分見出しからの目安、大学の基準値は同ページの「東京一工・地帝早慶・MARCH・日東駒専」の勝ちレベルをもとにした推定です。</p>`;
   $("ov").classList.add("on"); $("ovClose").onclick = closeSheet;
