@@ -24,5 +24,5 @@ head = head.replace('<button class="btn-sub" id="copyBtn" type="button">浪人�
 head = head.replace('aria-label="合格発表"', 'aria-label="内定発表"').replace('<div class="g-h" id="gH">合格発表</div>', '<div class="g-h" id="gH">内定発表</div>')
 head = head.replace('</style>', open(os.path.join(here, 'extra.css')).read() + '</style>', 1)
 data = open(os.path.join(here, 'data.js')).read(); game = open(os.path.join(here, 'game.js')).read()
-out = ('' if head.lstrip().lower().startswith('<!doctype') else '<!DOCTYPE html>\n') + head + '<script>\n' + data + '\n' + lib + '\n' + game + '\n' + tail + '\n</script>\n'
+out = ('' if head.lstrip().lower().startswith('<!doctype') else '<!DOCTYPE html>\n') + '<meta charset="utf-8">\n' + head + '<script>\n' + data + '\n' + lib + '\n' + game + '\n' + tail + '\n</script>\n'
 open(os.path.join(here, '..', 'index.html'), 'w').write(out); print(len(out))
